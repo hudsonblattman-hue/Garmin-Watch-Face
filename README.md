@@ -35,15 +35,15 @@ Created by **Hudson Blattman**, with ChatGPT as a coding and learning partner.
 | Friday | Mountains |
 | Saturday | Ocean islands |
 
-Seasons use a Northern Hemisphere calendar. Instead of changing the entire scene on one date, the watch face gradually mixes existing ground textures and changes foliage, flowers, and snow coverage:
+Seasons use a Northern Hemisphere calendar: spring in March–May, summer in June–August, fall in September–November, and winter in December–February. Ground images use one intact texture for the current season and lighting, without blending or interleaving their dithered pixels. Foliage, flowers, and snow coverage still change gradually:
 
 | Month | Transition |
 | --- | --- |
-| February | Snow melts and winter ground transitions toward spring |
+| February | Snow melts |
 | March | Leaves and blossoms appear |
-| June | Spring textures transition toward summer and seasonal blossoms fade |
-| September | Green foliage and summer ground transition toward autumn |
-| November | Leaves thin out, snow grows, and autumn ground transitions toward winter |
+| June | Seasonal blossoms fade |
+| September | Green foliage transitions toward autumn colors |
+| November | Leaves thin out and snow grows |
 
 Snow caps on trees, the cabin, city roofs, and mountains follow the same seasonal snow amount. The desert retains its sandy dunes. Step-goal decorations remain independent rewards.
 
