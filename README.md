@@ -22,6 +22,7 @@ Created by **Hudson Blattman**, with ChatGPT as a coding and learning partner.
 - Sun and moon reflections on the lake and ocean.
 - Weather effects for rain, heavy rain, snow, heavy snow, rain/snow mix, wind, fog, mist, and thunderstorms.
 - Holiday decorations positioned for each landscape.
+- Dusk-to-night Christmas bulbs, glowing Halloween faces, and New Year’s window twinkles.
 - Animated rain-impact ripples on lake/ocean water, plus weather-driven snow cover on the cabin roof and tree branches.
 - Occasional shooting stars on clear/windy nights, drifting cabin chimney smoke, and gentle lake/ocean waves.
 - Settings for a fixed landscape or automatic weekday rotation, and a scenery/weather animation toggle.
@@ -51,6 +52,14 @@ Rain, thunderstorms, heavy rain and rain/snow mix add tiny expanding impact ripp
 Snow and heavy snow gradually increase white cover on the cabin roof and tree branches; rain/snow mix builds it more slowly. A small initial dusting appears immediately, with additional coverage building over roughly 1–6 minutes depending on precipitation. Seasonal snow remains the minimum. After snowfall ends, weather-added snow melts over time (faster in rain); this cosmetic cover follows weather updates even when animations are disabled. It is session-only and resets when the app restarts, independent of the seasonal minimum. Ground textures, mountain/city snow rules and weather data are unchanged.
 
 To preview outside winter, use the existing season preview with 0, 1 or 2 and a forest/lake scene. Set the temporary weather preview to 4 (snow), 10 (heavy snow), or 11 (mixed). For ripples, choose the lake/ocean, use 3 (rain), 8 (storm), 9 (heavy rain) or 11 (mixed), and enable High Power with animations on. Restore preview comments afterward.
+
+### Holiday lights
+
+At sunset/night, Christmas adds colored bulbs to the decorated holiday tree, selected forest pines, and the cabin roof on the lake scene. Halloween jack-o'-lanterns have red shells with yellow illuminated faces for contrast on the eight-color display. New Year's highlights existing windows on the lake cabin, city buildings and ocean islands while preserving the fireworks.
+
+Lights remain steadily lit while asleep or with animations disabled. When awake with animations enabled, staggered white highlights make Christmas bulbs and New Year's windows twinkle and pumpkin faces gently brighten. Daytime and sunrise turn these extra lights off; holiday dates and decoration placement remain unchanged.
+
+To preview, use the existing holiday override in `onUpdate()`: 1 Christmas, 2 Halloween, 4 New Year's. Simulate sunset/night; use High Power and enable animations to see twinkling, then switch to Always Active or disable animations to check steady lights. Restore preview comments afterward.
 
 ## Weekly landscapes
 

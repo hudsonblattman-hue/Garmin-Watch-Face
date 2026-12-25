@@ -1559,7 +1559,7 @@ class Watch_FaceView extends WatchUi.WatchFace {
         drawLandscapeTree(dc, centerX + 39, 64, 13, phase, season, false);
     }
 
-    function drawHolidayDecoration(dc as Dc,centerX as Number,holiday as Number,sceneId as Number) as Void {
+    function drawHolidayDecoration(dc as Dc,centerX as Number,holiday as Number,sceneId as Number,phase as Number) as Void {
 
         var x = centerX - 40;
         var baseY = 64;
@@ -1669,12 +1669,17 @@ class Watch_FaceView extends WatchUi.WatchFace {
                 dc.fillCircle(x + 5, treeTop + 23, 1);
                 dc.fillCircle(x - 7, treeTop + 25, 1);
 
-                // White twinkling lights.
-                dc.setColor(0xFFFFFF, Graphics.COLOR_TRANSPARENT);
-                dc.drawPoint(x - 1, treeTop + 5);
-                dc.drawPoint(x + 4, treeTop + 15);
-                dc.drawPoint(x - 2, treeTop + 21);
-                dc.drawPoint(x + 8, treeTop + 26);
+                // Colored bulbs switch on at dusk.
+                drawChristmasTreeLights(dc, x, treeTop, 28, phase);
+                if (sceneId == 2 && holidayLightsOn(phase)) {
+                    for (var roofBulb = 0; roofBulb < 7; roofBulb++) {
+                        var roofX = 26 + roofBulb * 5;
+                        var distance = roofX - 41;
+                        if (distance < 0) { distance = -distance; }
+                        var roofY = 44 + (distance * 0.6).toNumber();
+                        drawHolidayBulb(dc, roofX, roofY, roofBulb);
+                    }
+                }
 
                 // Left present: red with a white ribbon.
                 dc.setColor(0xFF0000, Graphics.COLOR_TRANSPARENT);
@@ -1839,7 +1844,7 @@ class Watch_FaceView extends WatchUi.WatchFace {
                     var itemY = spots[item][1];
 
                     if (holiday == 2) {
-                        drawHolidayPumpkin(dc, itemX, itemY, item);
+                        drawHolidayPumpkin(dc, itemX, itemY, item, phase);
                     } else {
                         drawHolidayEgg(dc, itemX, itemY, item);
                     }
@@ -2149,6 +2154,10 @@ class Watch_FaceView extends WatchUi.WatchFace {
                     season,
                     t % 2 == 0
                 );
+                if (holiday == 1 && t % 2 == 0) {
+                    drawChristmasTreeLights(dc, trees[t][0],
+                        trees[t][1] - trees[t][2], trees[t][2] - 3, phase);
+                }
             }
 
         } else if (sceneId == 2) {
@@ -2317,9 +2326,80 @@ class Watch_FaceView extends WatchUi.WatchFace {
         drawStepGoalDetails(dc, sceneId, phase);
 
         if (holiday != 0) {
-            drawHolidayDecoration(dc, centerX, holiday, sceneId);
+            drawHolidayDecoration(dc, centerX, holiday, sceneId, phase);
         } else if (sceneId == 6) {
             drawSeasonDecoration(dc, centerX, phase, season);
+        }
+        if (holiday == 4) {
+            drawNewYearWindows(dc, sceneId, phase);
+        }
+    }
+
+    function holidayLightsOn(phase as Number) as Boolean {
+        return phase == 3 || phase == 0;
+    }
+
+    function holidayLampBright(index as Number) as Boolean {
+        if (!_animationsEnabled || !_weatherAwake) { return false; }
+        // A short, staggered highlight; bulbs never switch off completely.
+        var age = wrapWeather(
+            _weatherSeconds - _gustStart + index * 0.47, 4.5
+        );
+        return age > 0.45 && age < 1.05;
+    }
+
+    function drawHolidayBulb(dc as Dc, x as Number, y as Number,
+        index as Number) as Void {
+        var color = Graphics.COLOR_RED;
+        var choice = index % 5;
+        if (choice == 1) { color = Graphics.COLOR_YELLOW; }
+        else if (choice == 2) { color = 0x00FFFF; }
+        else if (choice == 3) { color = Graphics.COLOR_PINK; }
+        else if (choice == 4) { color = Graphics.COLOR_GREEN; }
+        dc.setPenWidth(1);
+        dc.setColor(color, Graphics.COLOR_TRANSPARENT);
+        dc.drawPoint(x, y);
+        if (holidayLampBright(index)) {
+            dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
+            dc.drawPoint(x + 1, y);
+        }
+    }
+
+    function drawChristmasTreeLights(dc as Dc, x as Number, top as Number,
+        height as Number, phase as Number) as Void {
+        if (!holidayLightsOn(phase)) { return; }
+        for (var bulb = 0; bulb < 9; bulb++) {
+            var tier = (bulb / 3).toNumber();
+            var column = bulb % 3;
+            var bx = x + (column - 1) * (2 + tier * 3);
+            var by = top + ((tier + 1) * height / 4).toNumber();
+            drawHolidayBulb(dc, bx, by, bulb);
+        }
+    }
+
+    function drawNewYearWindows(dc as Dc, sceneId as Number,
+        phase as Number) as Void {
+        if (!holidayLightsOn(phase)) { return; }
+        var windows = [];
+        if (sceneId == 2) {
+            windows = [[32,56,4,4], [46,56,4,4]];
+        } else if (sceneId == 3) {
+            // These positions match existing lit city windows.
+            windows = [[20,60,2,2], [36,51,2,2], [56,43,2,2], [76,55,2,2],
+                [86,37,2,2], [104,49,2,2], [128,42,2,2], [138,54,2,2]];
+        } else if (sceneId == 6) {
+            windows = [[26,57,1,2], [29,57,1,2], [38,52,1,2], [42,52,1,2],
+                [52,58,1,2], [54,58,1,2], [150,58,1,2], [153,58,1,2],
+                [164,53,1,2], [168,53,1,2], [180,57,1,2], [183,57,1,2]];
+        }
+        for (var pane = 0; pane < windows.size(); pane++) {
+            dc.setColor(Graphics.COLOR_YELLOW, Graphics.COLOR_TRANSPARENT);
+            dc.fillRectangle(windows[pane][0], windows[pane][1],
+                windows[pane][2], windows[pane][3]);
+            if (holidayLampBright(pane)) {
+                dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
+                dc.drawPoint(windows[pane][0], windows[pane][1]);
+            }
         }
     }
 
@@ -2375,20 +2455,24 @@ class Watch_FaceView extends WatchUi.WatchFace {
         ]);
     }
 
-    function drawHolidayPumpkin(dc as Dc,x as Number,baseY as Number,variation as Number) as Void {
+    function drawHolidayPumpkin(dc as Dc,x as Number,baseY as Number,variation as Number,phase as Number) as Void {
         var height = 7 + (variation % 3);
         var top = baseY - height;
         var middle = top + 4;
 
-        // Lobed pumpkin silhouette.
-        dc.setColor(0xFFFF00, Graphics.COLOR_TRANSPARENT);
+        var glowing = holidayLightsOn(phase);
+
+        // Red shells contrast with lit faces on the eight-color display.
+        dc.setColor(glowing ? Graphics.COLOR_RED : Graphics.COLOR_YELLOW,
+            Graphics.COLOR_TRANSPARENT);
 
         dc.fillCircle(x - 2, middle, 3);
         dc.fillCircle(x + 2, middle, 3);
         dc.fillRectangle(x - 3, middle, 7, baseY - middle);
 
         // Fine red grooves.
-        dc.setColor(0xFF0000, Graphics.COLOR_TRANSPARENT);
+        dc.setColor(glowing ? Graphics.COLOR_BLACK : Graphics.COLOR_RED,
+            Graphics.COLOR_TRANSPARENT);
 
         dc.drawLine(x - 2, top + 2, x - 2, baseY - 1);
         dc.drawLine(x + 2, top + 2, x + 2, baseY - 1);
@@ -2401,7 +2485,12 @@ class Watch_FaceView extends WatchUi.WatchFace {
 
         // Every other pumpkin is a jack-o'-lantern.
         if (variation % 2 == 0) {
-            dc.setColor(0x000000, Graphics.COLOR_TRANSPARENT);
+            var faceColor = Graphics.COLOR_BLACK;
+            if (glowing) {
+                faceColor = holidayLampBright(variation)
+                    ? Graphics.COLOR_WHITE : Graphics.COLOR_YELLOW;
+            }
+            dc.setColor(faceColor, Graphics.COLOR_TRANSPARENT);
 
             dc.drawPoint(x - 2, middle);
             dc.drawPoint(x + 2, middle);
