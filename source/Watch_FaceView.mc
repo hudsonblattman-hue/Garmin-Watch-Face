@@ -7,6 +7,7 @@ import Toybox.WatchUi;
 import Toybox.Weather;
 import Toybox.Math;
 import Toybox.Timer;
+import Toybox.ActivityMonitor;
 
 class Watch_FaceView extends WatchUi.WatchFace {
 
@@ -16,6 +17,16 @@ class Watch_FaceView extends WatchUi.WatchFace {
     private var oceanPhase = -1;
     private var groundBitmap as WatchUi.BitmapResource? = null;
     private var groundKey = -1;
+
+    // Gradual seasonal appearance, updated once per full redraw.
+    private var _seasonFrom = 3;
+    private var _seasonTo = 3;
+    private var _seasonMix = 0.0;
+    private var _seasonSnow = 1.0;
+    private var _seasonLeaves = 0.0;
+    private var _seasonAutumn = 0.0;
+    private var _seasonBloom = 0.0;
+
     
     private var _weatherTimer as Timer.Timer? = null;
     private var _weatherAwake = false;
@@ -31,6 +42,7 @@ class Watch_FaceView extends WatchUi.WatchFace {
     private var _nextFlash = 0.0;
     private var _lightningX = 110;
     private var _gustStart = 0.0;
+    private var _ringSecond = 0;
 
     function initialize() {
         WatchFace.initialize();
@@ -50,6 +62,8 @@ class Watch_FaceView extends WatchUi.WatchFace {
     }
 
     function onUpdate(dc as Dc) as Void {
+        dc.setPenWidth(1);
+
         var now = Time.now();
         var clockTime = System.getClockTime();
         var settings = System.getDeviceSettings();
@@ -92,7 +106,13 @@ class Watch_FaceView extends WatchUi.WatchFace {
         var weekdayScenes = [0, 1, 2, 3, 4, 5, 6];
 
         var sceneId = weekdayScenes[calendarDate.day_of_week - 1];
-        var season = getSeason(calendarDate.month);
+        // Change these two preview values to test seasonal transitions.
+        var sceneMonth = calendarDate.month;
+        var sceneDay = calendarDate.day;
+        // sceneMonth = 9;
+        // sceneDay = 15;
+        var season = getSeason(sceneMonth);
+        updateSeasonTransition(calendarDate.year, sceneMonth, sceneDay);
         var holiday = getHoliday(
             calendarDate.year,
             calendarDate.month,
@@ -313,6 +333,8 @@ class Watch_FaceView extends WatchUi.WatchFace {
         // Islands appear in front of the sky and reflections.
         drawDailyScene(dc, sceneId, phase, season, holiday);
 
+        drawDailyVisitor(dc, sceneId, phase, season);
+
         drawWeatherForeground(dc, weatherScene);
 
         // White text over the darker ground textures.
@@ -470,6 +492,7 @@ class Watch_FaceView extends WatchUi.WatchFace {
             _flashActive ? Graphics.COLOR_BLACK : Graphics.COLOR_WHITE,
             Graphics.COLOR_TRANSPARENT
         );
+        drawSecondsRing(dc);
     }
 
     function getWeatherScene(condition) as Number {
@@ -1005,7 +1028,7 @@ class Watch_FaceView extends WatchUi.WatchFace {
 
         dc.setColor(sandColor, Graphics.COLOR_TRANSPARENT);
 
-        dc.fillPolygon([
+        drawSeasonalLand(dc, [
             [9, 66],
             [18, 63],
             [34, 61],
@@ -1013,9 +1036,9 @@ class Watch_FaceView extends WatchUi.WatchFace {
             [68, 65],
             [74, 67],
             [9, 67]
-        ]);
+        ], phase, 6);
 
-        dc.fillPolygon([
+        drawSeasonalLand(dc, [
             [136, 67],
             [144, 64],
             [159, 62],
@@ -1023,7 +1046,7 @@ class Watch_FaceView extends WatchUi.WatchFace {
             [191, 63],
             [199, 66],
             [199, 67]
-        ]);
+        ], phase, 6);
 
         var buildings = [
             [24, 54, 8, 9],
@@ -1052,6 +1075,130 @@ class Watch_FaceView extends WatchUi.WatchFace {
                 dc.fillRectangle(x + width - 3, y + 7, 1, 2);
             }
         }
+    }
+
+    // Calendar-driven Northern Hemisphere transitions.
+    function updateSeasonTransition(year, month, day) as Void {
+        var days = 31;
+        if (month == 4 || month == 6 || month == 9 || month == 11) {
+            days = 30;
+        } else if (month == 2) {
+            days = 28;
+            if (year % 400 == 0 || (year % 4 == 0 && year % 100 != 0)) {
+                days = 29;
+            }
+        }
+        var progress = (day - 1) / (days - 1.0);
+        if (progress < 0.0) { progress = 0.0; }
+        if (progress > 1.0) { progress = 1.0; }
+
+        _seasonFrom = getSeason(month);
+        _seasonTo = _seasonFrom;
+        _seasonMix = 0.0;
+        _seasonSnow = 0.0;
+        _seasonLeaves = 1.0;
+        _seasonAutumn = 0.0;
+        _seasonBloom = 0.0;
+
+        if (month == 12 || month == 1) {
+            _seasonSnow = 1.0;
+            _seasonLeaves = 0.0;
+        } else if (month == 2) {
+            _seasonFrom = 3;
+            _seasonTo = 0;
+            _seasonMix = progress;
+            _seasonSnow = 1.0 - progress;
+            _seasonLeaves = 0.0;
+        } else if (month == 3) {
+            _seasonLeaves = progress;
+            _seasonBloom = progress;
+        } else if (month == 4 || month == 5) {
+            _seasonBloom = 1.0;
+        } else if (month == 6) {
+            _seasonFrom = 0;
+            _seasonTo = 1;
+            _seasonMix = progress;
+            _seasonBloom = 1.0 - progress;
+        } else if (month == 9) {
+            _seasonFrom = 1;
+            _seasonTo = 2;
+            _seasonMix = progress;
+            _seasonAutumn = progress;
+        } else if (month == 10) {
+            _seasonAutumn = 1.0;
+        } else if (month == 11) {
+            _seasonFrom = 2;
+            _seasonTo = 3;
+            _seasonMix = progress;
+            _seasonAutumn = 1.0;
+            _seasonLeaves = 1.0 - progress;
+            _seasonSnow = progress;
+        }
+
+        // At the endpoint, keep just the destination texture loaded.
+        if (_seasonMix >= 1.0) {
+            _seasonFrom = _seasonTo;
+            _seasonMix = 0.0;
+        }
+    }
+
+    // Stable thresholds: decorations change with the date, never randomly per frame.
+    function seasonDetailThreshold(x, y, salt) {
+        return (((x * 37 + y * 17 + salt * 23) % 101) + 0.5) / 101.0;
+    }
+
+    function seasonRowThreshold(row) {
+        return (((row * 13) % 31) + 0.5) / 31.0;
+    }
+
+    function seasonalLandColor(season as Number, phase as Number, sceneId as Number) as Number {
+        if (sceneId == 4) {
+            // The desert keeps its sandy dunes.
+            return phase == 0 ? Graphics.COLOR_DK_BLUE : Graphics.COLOR_YELLOW;
+        }
+        if (sceneId == 6) {
+            if (phase == 0) { return Graphics.COLOR_DK_BLUE; }
+            if (phase != 2) { return Graphics.COLOR_BLACK; }
+            if (season == 3) { return Graphics.COLOR_WHITE; }
+            return season == 0 ? Graphics.COLOR_GREEN : Graphics.COLOR_YELLOW;
+        }
+        if (season == 3) { return Graphics.COLOR_WHITE; }
+        if (phase == 0) { return Graphics.COLOR_DK_BLUE; }
+        return season == 2 ? Graphics.COLOR_YELLOW : Graphics.COLOR_GREEN;
+    }
+
+    function drawSeasonalLand(dc as Dc, points, phase as Number, sceneId as Number) as Void {
+        fillSeasonalPolygon(
+            dc, points,
+            seasonalLandColor(_seasonFrom, phase, sceneId),
+            seasonalLandColor(_seasonTo, phase, sceneId),
+            _seasonMix
+        );
+    }
+
+    function fillSeasonalPolygon(dc as Dc, points, firstColor, nextColor, mix) as Void {
+        dc.setColor(firstColor, Graphics.COLOR_TRANSPARENT);
+        dc.fillPolygon(points);
+        if (mix <= 0.0 || firstColor == nextColor) { return; }
+
+        var top = points[0][1].toNumber();
+        var bottom = top;
+        for (var i = 1; i < points.size(); i++) {
+            var py = points[i][1].toNumber();
+            if (py < top) { top = py; }
+            if (py > bottom) { bottom = py; }
+        }
+        if (top < 0) { top = 0; }
+        if (bottom >= dc.getHeight()) { bottom = dc.getHeight() - 1; }
+
+        dc.setColor(nextColor, Graphics.COLOR_TRANSPARENT);
+        for (var row = top; row <= bottom; row++) {
+            if (mix >= 1.0 || seasonRowThreshold(row) < mix) {
+                dc.setClip(0, row, dc.getWidth(), 1);
+                dc.fillPolygon(points);
+            }
+        }
+        dc.clearClip();
     }
 
     function getSeason(month) as Number {
@@ -1127,53 +1274,11 @@ class Watch_FaceView extends WatchUi.WatchFace {
         return 0;
     }
 
-    function drawSeasonDecoration(dc as Dc,centerX as Number,phase as Number,season as Number) as Void {
-
-        // Small trees on the inner edges of the existing islands.
-        var treePositions = [centerX - 40, centerX + 39];
-
-        for (var tree = 0; tree < treePositions.size(); tree++) {
-            var x = treePositions[tree];
-
-            dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
-            dc.drawLine(x, 57, x, 64);
-
-            if (season == 3) {
-                // Bare winter branches
-                dc.drawLine(x, 60, x - 3, 57);
-                dc.drawLine(x, 59, x + 3, 56);
-
-                // Snow at the base
-                dc.drawLine(x - 4, 64, x + 4, 64);
-
-            } else {
-                var leafColor = Graphics.COLOR_GREEN;
-
-                if (season == 2) {
-                    leafColor = Graphics.COLOR_YELLOW;
-                } else if (phase == 0) {
-                    leafColor = Graphics.COLOR_DK_BLUE;
-                }
-
-                dc.setColor(leafColor, Graphics.COLOR_TRANSPARENT);
-                dc.fillCircle(x, 54, 4);
-                dc.fillCircle(x - 3, 57, 3);
-                dc.fillCircle(x + 3, 57, 3);
-
-                if (season == 0 && phase != 0) {
-                    // Spring blossoms
-                    dc.setColor(Graphics.COLOR_PINK, Graphics.COLOR_TRANSPARENT);
-                    dc.drawPoint(x - 2, 54);
-                    dc.drawPoint(x + 2, 56);
-
-                } else if (season == 2 && phase != 0) {
-                    // Red fall leaves
-                    dc.setColor(Graphics.COLOR_RED, Graphics.COLOR_TRANSPARENT);
-                    dc.drawPoint(x - 2, 55);
-                    dc.drawPoint(x + 2, 57);
-                }
-            }
-        }
+    function drawSeasonDecoration(dc as Dc, centerX as Number,
+        phase as Number, season as Number) as Void {
+        // Beach trees use the same gradual foliage/snow rules as the forest.
+        drawLandscapeTree(dc, centerX - 40, 64, 13, phase, season, false);
+        drawLandscapeTree(dc, centerX + 39, 64, 13, phase, season, false);
     }
 
     function drawHolidayDecoration(dc as Dc,centerX as Number,holiday as Number,sceneId as Number) as Void {
@@ -1676,7 +1781,7 @@ class Watch_FaceView extends WatchUi.WatchFace {
                 }
 
             dc.setColor(0xFFFFFF, Graphics.COLOR_TRANSPARENT);
-        }
+    }
 
     function getEasterDate(year) {
         var a = year % 19;
@@ -1712,44 +1817,42 @@ class Watch_FaceView extends WatchUi.WatchFace {
             // SUNDAY: rolling hills and meadow.
             dc.setColor(landColor, Graphics.COLOR_TRANSPARENT);
 
-            dc.fillPolygon([
+            drawSeasonalLand(dc, [
                 [0, 72], [20, 65], [41, 58],
                 [62, 56], [83, 61], [108, 73],
                 [130, 82], [0, 82]
-            ]);
+            ], phase, sceneId);
 
-            dc.fillPolygon([
+            drawSeasonalLand(dc, [
                 [82, 82], [108, 70], [133, 60],
                 [156, 57], [179, 62], [208, 73],
                 [208, 86], [82, 86]
-            ]);
+            ], phase, sceneId);
 
             drawLandscapeTree(
                 dc, 160, 61, 18, phase, season, false
             );
 
-            if (phase != 0 && (season == 0 || season == 1)) {
-                dc.setColor(
-                    season == 0 ? 0xFF00FF : 0xFFFF00,
-                    Graphics.COLOR_TRANSPARENT
-                );
-
-                dc.fillCircle(39, 67, 1);
-                dc.fillCircle(54, 63, 1);
-                dc.fillCircle(72, 68, 1);
-                dc.fillCircle(140, 67, 1);
-                dc.fillCircle(181, 71, 1);
+            if (phase != 0 && _seasonBloom > 0.0) {
+                var flowers = [[39,67],[54,63],[72,68],[140,67],[181,71]];
+                dc.setColor(Graphics.COLOR_PINK, Graphics.COLOR_TRANSPARENT);
+                for (var flower = 0; flower < flowers.size(); flower++) {
+                    if (seasonDetailThreshold(flowers[flower][0], flowers[flower][1], 8)
+                        < _seasonBloom) {
+                        dc.fillCircle(flowers[flower][0], flowers[flower][1], 1);
+                    }
+                }
             }
 
         } else if (sceneId == 1) {
             // MONDAY: forest.
             dc.setColor(landColor, Graphics.COLOR_TRANSPARENT);
 
-            dc.fillPolygon([
+            drawSeasonalLand(dc, [
                 [0, 73], [30, 68], [67, 72],
                 [103, 67], [143, 72], [177, 67],
                 [208, 73], [208, 80], [0, 80]
-            ]);
+            ], phase, sceneId);
 
             var trees = [
                 [20, 74, 25], [40, 72, 34],
@@ -1774,15 +1877,15 @@ class Watch_FaceView extends WatchUi.WatchFace {
             // TUESDAY: lake and cabin.
             dc.setColor(landColor, Graphics.COLOR_TRANSPARENT);
 
-            dc.fillPolygon([
+            drawSeasonalLand(dc, [
                 [0, 65], [23, 59], [49, 61],
                 [68, 68], [78, 75], [0, 80]
-            ]);
+            ], phase, sceneId);
 
-            dc.fillPolygon([
+            drawSeasonalLand(dc, [
                 [145, 74], [161, 65], [184, 61],
                 [208, 65], [208, 81]
-            ]);
+            ], phase, sceneId);
 
             drawLandscapeHouse(
                 dc, 29, 52, 24, 17, phase, season
@@ -1846,13 +1949,12 @@ class Watch_FaceView extends WatchUi.WatchFace {
                     }
                 }
 
-                if (season == 3) {
-                    dc.setColor(
-                        0xFFFFFF,
-                        Graphics.COLOR_TRANSPARENT
-                    );
-
-                    dc.drawLine(bx, by, bx + bw - 1, by);
+                if (_seasonSnow > 0.0) {
+                    var roofSnow = Math.floor(bw * _seasonSnow).toNumber();
+                    if (roofSnow > 0) {
+                        dc.setColor(0xFFFFFF, Graphics.COLOR_TRANSPARENT);
+                        dc.fillRectangle(bx, by, roofSnow, 2);
+                    }
                 }
             }
 
@@ -1875,24 +1977,24 @@ class Watch_FaceView extends WatchUi.WatchFace {
                 );
 
                 // Left dune.
-                dc.fillPolygon([
+                drawSeasonalLand(dc, [
                     [0, 72],
                     [31, 62],
                     [59, 61],
                     [90, 69],
                     [122, 79],
                     [0, 82]
-                ]);
+                ], phase, sceneId);
 
                 // Right dune.
-                dc.fillPolygon([
+                drawSeasonalLand(dc, [
                     [78, 81],
                     [112, 70],
                     [143, 63],
                     [172, 64],
                     [208, 73],
                     [208, 85]
-                ]);
+                ], phase, sceneId);
 
                 // Rounded cacti.
                 drawDesertCactus(dc, 48, 65, 27, phase, season, 0);
@@ -1915,11 +2017,11 @@ class Watch_FaceView extends WatchUi.WatchFace {
 
             dc.setColor(landColor, Graphics.COLOR_TRANSPARENT);
 
-            dc.fillPolygon([
+            drawSeasonalLand(dc, [
                 [0, 78], [34, 72], [70, 77],
                 [106, 83], [144, 74], [177, 72],
                 [208, 79], [208, 87], [0, 87]
-            ]);
+            ], phase, sceneId);
 
             drawLandscapeTree(
                 dc, 27, 77, 16, phase, season, true
@@ -1933,6 +2035,8 @@ class Watch_FaceView extends WatchUi.WatchFace {
             // SATURDAY: ocean islands.
             drawHorizonIslands(dc, phase, season);
         }
+
+        drawStepGoalDetails(dc, sceneId, phase);
 
         if (holiday != 0) {
             drawHolidayDecoration(dc, centerX, holiday, sceneId);
@@ -2229,7 +2333,7 @@ class Watch_FaceView extends WatchUi.WatchFace {
             dc.drawPoint(x - 9, leftTop - 1);
             dc.drawPoint(x + 10, rightTop - 1);
 
-        if (season == 0 && phase != 0) {
+        if (phase != 0 && _seasonBloom > seasonDetailThreshold(x, baseY, 77)) {
             // Spring blossom on one growing tip.
             var flowerX = x;
             var flowerY = top - 1;
@@ -2254,13 +2358,14 @@ class Watch_FaceView extends WatchUi.WatchFace {
             dc.setColor(0xFFFF00, Graphics.COLOR_TRANSPARENT);
             dc.drawPoint(flowerX, flowerY);
 
-        } else if (season == 3) {
-            // Small winter snow caps.
-            dc.setColor(0xFFFFFF, Graphics.COLOR_TRANSPARENT);
-
-            dc.drawLine(x - 1, top, x + 1, top);
-            dc.drawLine(x - 10, leftTop, x - 8, leftTop);
-            dc.drawLine(x + 9, rightTop, x + 11, rightTop);
+        } else if (_seasonSnow > 0.0) {
+            var capWidth = Math.floor(3 * _seasonSnow).toNumber();
+            if (capWidth > 0) {
+                dc.setColor(0xFFFFFF, Graphics.COLOR_TRANSPARENT);
+                dc.drawLine(x - 1, top, x - 2 + capWidth, top);
+                dc.drawLine(x - 10, leftTop, x - 11 + capWidth, leftTop);
+                dc.drawLine(x + 9, rightTop, x + 8 + capWidth, rightTop);
+            }
         }
     }
 
@@ -2490,8 +2595,6 @@ class Watch_FaceView extends WatchUi.WatchFace {
         }
     }
 
-
-
     function drawWindStroke(dc as Dc,x as Number,y as Number,length as Number,bend as Number) as Void {
         var d = _windDirection;
 
@@ -2533,6 +2636,813 @@ class Watch_FaceView extends WatchUi.WatchFace {
         }
     }
 
+    function drawSecondsRing(dc as Dc) as Void {
+        var seconds = System.getClockTime().sec;
+
+        var centerX = (dc.getWidth() / 2).toNumber();
+        var centerY = (dc.getHeight() / 2).toNumber();
+        var radius = centerX - 0;
+
+        dc.clearClip();
+
+        // // A narrow dark track keeps the white ring visible.
+        // dc.setColor(
+        //     Graphics.COLOR_BLACK,
+        //     Graphics.COLOR_TRANSPARENT
+        // );
+
+        // dc.setPenWidth(3);
+        // dc.drawCircle(centerX, centerY, radius);
+
+        dc.setPenWidth(4);
+        dc.setColor(
+            Graphics.COLOR_WHITE,
+            Graphics.COLOR_TRANSPARENT
+        );
+
+        if (seconds == 0) {
+            dc.drawPoint(centerX, centerY - radius);
+        } else {
+            dc.drawArc(
+                centerX,
+                centerY,
+                radius,
+                Graphics.ARC_CLOCKWISE,
+                90,
+                (90 - seconds * 6 + 360) % 360
+            );
+        }
+
+        dc.setPenWidth(1);
+        _ringSecond = seconds;
+    }
+
+    function onPartialUpdate(dc as Dc) as Void {
+        var seconds = System.getClockTime().sec;
+
+        // The normal full update resets the ring each minute.
+        if (seconds <= _ringSecond) {
+            return;
+        }
+
+        var centerX = (dc.getWidth() / 2).toNumber();
+        var centerY = (dc.getHeight() / 2).toNumber();
+        var radius = centerX - 0;
+
+        dc.setPenWidth(4);
+
+        dc.setColor(
+            Graphics.COLOR_WHITE,
+            Graphics.COLOR_TRANSPARENT
+        );
+
+        // Draw only the newly elapsed portion.
+        for (
+            var step = _ringSecond + 1;
+            step <= seconds;
+            step++
+        ) {
+            var angle1 = (step - 1) * Math.PI / 30.0;
+            var angle2 = step * Math.PI / 30.0;
+
+            var x1 = centerX + radius * Math.sin(angle1);
+            var y1 = centerY - radius * Math.cos(angle1);
+            var x2 = centerX + radius * Math.sin(angle2);
+            var y2 = centerY - radius * Math.cos(angle2);
+
+            // Restrict the display update to this tiny segment.
+            var left = Math.floor(
+                x1 < x2 ? x1 : x2
+            ).toNumber() - 2;
+
+            var top = Math.floor(
+                y1 < y2 ? y1 : y2
+            ).toNumber() - 2;
+
+            var right = Math.ceil(
+                x1 > x2 ? x1 : x2
+            ).toNumber() + 2;
+
+            var bottom = Math.ceil(
+                y1 > y2 ? y1 : y2
+            ).toNumber() + 2;
+
+            dc.setClip(
+                left,
+                top,
+                right - left + 1,
+                bottom - top + 1
+            );
+
+            dc.drawArc(
+                centerX,
+                centerY,
+                radius,
+                Graphics.ARC_CLOCKWISE,
+                (90 - (step - 1) * 6 + 360) % 360,
+                (90 - step * 6 + 360) % 360
+            );
+        }
+
+        dc.clearClip();
+        _ringSecond = seconds;
+    }
+
+    function drawDailyVisitor(dc as Dc,sceneId as Number,phase as Number,season as Number) as Void {
+        dc.setPenWidth(1);
+
+        if (sceneId == 0) {
+            // SUNDAY: small crouching rabbit.
+            var rabbitX = 128;
+            var rabbitBase = 69;
+
+            var furColor = season == 3
+                ? Graphics.COLOR_BLACK
+                : Graphics.COLOR_WHITE;
+
+            dc.setColor(furColor, Graphics.COLOR_TRANSPARENT);
+
+            // Compact body with a rounded back.
+            dc.fillRoundedRectangle(
+                rabbitX - 4,
+                rabbitBase - 7,
+                9, 7, 3
+            );
+
+            // Smaller head.
+            dc.fillCircle(
+                rabbitX + 4,
+                rabbitBase - 9,
+                2
+            );
+
+            // Two separate, slightly uneven ears.
+            dc.fillRectangle(
+                rabbitX + 2,
+                rabbitBase - 16,
+                2, 6
+            );
+
+            dc.fillRectangle(
+                rabbitX + 5,
+                rabbitBase - 15,
+                2, 5
+            );
+
+            // Tiny tail and front foot.
+            dc.fillRectangle(
+                rabbitX - 6,
+                rabbitBase - 5,
+                2, 2
+            );
+
+            dc.drawLine(
+                rabbitX + 2, rabbitBase,
+                rabbitX + 6, rabbitBase
+            );
+
+            // Eye.
+            dc.setColor(
+                season == 3
+                    ? Graphics.COLOR_WHITE
+                    : Graphics.COLOR_BLACK,
+                Graphics.COLOR_TRANSPARENT
+            );
+
+            dc.drawPoint(rabbitX + 4, rabbitBase - 10);
+
+            // Small pink nose and inner-ear details.
+            dc.setColor(0xFF00FF, Graphics.COLOR_TRANSPARENT);
+
+            dc.drawPoint(rabbitX + 6, rabbitBase - 9);
+            dc.drawPoint(rabbitX + 2, rabbitBase - 14);
+            dc.drawPoint(rabbitX + 5, rabbitBase - 13);
+
+
+        } else if (sceneId == 1) {
+            // MONDAY: deer in the forest clearing.
+            var deerX = 104;
+            var deerBase = 73;
+
+            dc.setColor(
+                phase == 0 ? 0x00FFFF : 0xFFFF00,
+                Graphics.COLOR_TRANSPARENT
+            );
+
+            // Body and raised neck.
+            dc.fillRoundedRectangle(
+                deerX - 7, deerBase - 10, 12, 5, 2
+            );
+
+            dc.fillRectangle(
+                deerX + 3, deerBase - 15, 3, 9
+            );
+
+            // Head, muzzle, and tail.
+            dc.fillCircle(deerX + 6, deerBase - 15, 2);
+
+            dc.drawLine(
+                deerX + 6, deerBase - 14,
+                deerX + 9, deerBase - 14
+            );
+
+            dc.drawLine(
+                deerX - 7, deerBase - 9,
+                deerX - 10, deerBase - 11
+            );
+
+            // Slender legs.
+            dc.drawLine(
+                deerX - 5, deerBase - 5,
+                deerX - 6, deerBase
+            );
+
+            dc.drawLine(
+                deerX - 2, deerBase - 5,
+                deerX - 1, deerBase
+            );
+
+            dc.drawLine(
+                deerX + 3, deerBase - 5,
+                deerX + 4, deerBase
+            );
+
+            // Small antlers.
+            dc.drawLine(
+                deerX + 5, deerBase - 17,
+                deerX + 3, deerBase - 21
+            );
+
+            dc.drawLine(
+                deerX + 4, deerBase - 19,
+                deerX + 1, deerBase - 19
+            );
+
+            dc.drawLine(
+                deerX + 6, deerBase - 17,
+                deerX + 8, deerBase - 21
+            );
+
+        } else if (sceneId == 2) {
+            // TUESDAY: sailboat on the lake.
+            var boatX = 109;
+
+            // Mast.
+            dc.setColor(0xFFFFFF, Graphics.COLOR_TRANSPARENT);
+            dc.drawLine(boatX, 48, boatX, 65);
+
+            // Main sail.
+            dc.fillPolygon([
+                [boatX - 2, 50],
+                [boatX - 2, 62],
+                [boatX - 11, 62]
+            ]);
+
+            // Smaller forward sail.
+            dc.setColor(0x00FFFF, Graphics.COLOR_TRANSPARENT);
+
+            dc.fillPolygon([
+                [boatX + 2, 53],
+                [boatX + 2, 62],
+                [boatX + 9, 62]
+            ]);
+
+            // Hull.
+            dc.setColor(
+                phase == 0 ? 0x00FFFF : 0xFF0000,
+                Graphics.COLOR_TRANSPARENT
+            );
+
+            dc.fillPolygon([
+                [boatX - 11, 65],
+                [boatX + 11, 65],
+                [boatX + 7, 69],
+                [boatX - 7, 69]
+            ]);
+
+        } else if (sceneId == 3) {
+            // WEDNESDAY: bird perched on a rooftop.
+            var birdX = 143;
+
+            dc.setColor(0xFFFFFF, Graphics.COLOR_TRANSPARENT);
+
+            dc.fillCircle(birdX, 46, 3);
+            dc.fillCircle(birdX + 4, 43, 2);
+
+            // Tail and feet.
+            dc.fillPolygon([
+                [birdX - 2, 46],
+                [birdX - 7, 43],
+                [birdX - 5, 48]
+            ]);
+
+            dc.drawLine(birdX, 48, birdX, 50);
+            dc.drawLine(birdX + 2, 48, birdX + 2, 50);
+
+            // Beak.
+            dc.setColor(0xFFFF00, Graphics.COLOR_TRANSPARENT);
+            dc.drawLine(birdX + 6, 43, birdX + 8, 44);
+
+            // Wing and eye.
+            dc.setColor(0x0000FF, Graphics.COLOR_TRANSPARENT);
+            dc.drawLine(birdX - 2, 45, birdX + 1, 47);
+
+            dc.setColor(0x000000, Graphics.COLOR_TRANSPARENT);
+            dc.drawPoint(birdX + 4, 42);
+
+        } else if (sceneId == 4) {
+            // THURSDAY: lizard on the sand.
+            var lizardX = 126;
+            var lizardBase = 72;
+
+            dc.setColor(
+                phase == 0 ? 0x00FFFF : 0x00FF00,
+                Graphics.COLOR_TRANSPARENT
+            );
+
+            dc.fillRoundedRectangle(
+                lizardX - 5, lizardBase - 4, 10, 4, 2
+            );
+
+            dc.fillCircle(
+                lizardX + 7, lizardBase - 3, 2
+            );
+
+            // Long bent tail.
+            dc.drawLine(
+                lizardX - 5, lizardBase - 2,
+                lizardX - 11, lizardBase - 3
+            );
+
+            dc.drawLine(
+                lizardX - 11, lizardBase - 3,
+                lizardX - 14, lizardBase - 6
+            );
+
+            // Four small legs.
+            dc.drawLine(
+                lizardX - 3, lizardBase - 3,
+                lizardX - 5, lizardBase - 6
+            );
+
+            dc.drawLine(
+                lizardX + 3, lizardBase - 3,
+                lizardX + 5, lizardBase - 6
+            );
+
+            dc.drawLine(
+                lizardX - 3, lizardBase - 1,
+                lizardX - 5, lizardBase + 1
+            );
+
+            dc.drawLine(
+                lizardX + 3, lizardBase - 1,
+                lizardX + 5, lizardBase + 1
+            );
+
+            dc.setColor(0x000000, Graphics.COLOR_TRANSPARENT);
+            dc.drawPoint(lizardX + 8, lizardBase - 4);
+
+        } else if (sceneId == 5) {
+            // FRIDAY: mountain goat on the slope.
+            // Stand near the summit of the left mountain.
+            var goatX = 53;
+            var goatBase = 34;
+
+            // Separate the goat from blue rock and white snow.
+            var goatColor = Graphics.COLOR_YELLOW;
+
+            if (phase == 0) {
+                goatColor = Graphics.COLOR_WHITE;
+            } else if (season == 3) {
+                goatColor = Graphics.COLOR_BLACK;
+            }
+
+            dc.setColor(goatColor, Graphics.COLOR_TRANSPARENT);
+
+            dc.fillRoundedRectangle(
+                goatX - 6, goatBase - 9, 11, 5, 2
+            );
+
+            dc.fillRectangle(
+                goatX + 3, goatBase - 13, 3, 8
+            );
+
+            dc.fillCircle(goatX + 6, goatBase - 13, 2);
+
+            // Legs and tail.
+            dc.drawLine(
+                goatX - 4, goatBase - 4,
+                goatX - 5, goatBase
+            );
+
+            dc.drawLine(
+                goatX + 3, goatBase - 4,
+                goatX + 4, goatBase
+            );
+
+            dc.drawLine(
+                goatX - 6, goatBase - 8,
+                goatX - 8, goatBase - 10
+            );
+
+            // Short backward-curving horns.
+            dc.drawLine(
+                goatX + 5, goatBase - 15,
+                goatX + 3, goatBase - 18
+            );
+
+            dc.drawLine(
+                goatX + 3, goatBase - 18,
+                goatX + 1, goatBase - 18
+            );
+
+            // Little beard.
+            dc.drawLine(
+                goatX + 7, goatBase - 11,
+                goatX + 6, goatBase - 9
+            );
+
+        } else {
+            // SATURDAY: seabird gliding above the islands.
+            var gullX = 84;
+            var gullY = 28;
+
+            dc.setColor(0xFFFFFF, Graphics.COLOR_TRANSPARENT);
+
+            // Gently bent outstretched wings.
+            dc.drawLine(
+                gullX - 9, gullY - 2,
+                gullX - 5, gullY - 3
+            );
+
+            dc.drawLine(
+                gullX - 5, gullY - 3,
+                gullX, gullY + 1
+            );
+
+            dc.drawLine(
+                gullX, gullY + 1,
+                gullX + 5, gullY - 3
+            );
+
+            dc.drawLine(
+                gullX + 5, gullY - 3,
+                gullX + 9, gullY - 2
+            );
+
+            dc.drawPoint(gullX, gullY + 2);
+        }
+
+        dc.setPenWidth(1);
+        dc.setColor(
+            Graphics.COLOR_WHITE,
+            Graphics.COLOR_TRANSPARENT
+        );
+    }
+
+    function drawStepGoalDetails(dc as Dc,sceneId as Number,phase as Number) as Void {
+        var info = ActivityMonitor.getInfo();
+        var stage = 0;
+
+        if (
+            info.steps != null &&
+            info.stepGoal != null &&
+            info.stepGoal > 0
+        ) {
+            stage = Math.floor(
+                info.steps * 4.0 / info.stepGoal
+            ).toNumber();
+        }
+
+        // Temporary preview: choose 0, 1, 2, 3, or 4.
+        // stage = 4;
+
+        if (stage > 4) {
+            stage = 4;
+        }
+
+        if (stage <= 0) {
+            return;
+        }
+
+        dc.setPenWidth(1);
+
+        if (sceneId == 3) {
+            drawStepGoalWindows(dc, stage);
+
+        } else {
+            var spots = [];
+
+            if (sceneId == 0) {
+                // Meadow flowers.
+                spots = [
+                    [30, 66], [54, 62],
+                    [76, 67], [98, 72],
+                    [121, 68], [145, 63],
+                    [175, 66], [188, 71]
+                ];
+
+            } else if (sceneId == 1) {
+                // Mushrooms between the forest trees.
+                spots = [
+                    [30, 73], [52, 74],
+                    [72, 74], [85, 72],
+                    [124, 73], [140, 74],
+                    [161, 73], [181, 74]
+                ];
+
+            } else if (sceneId == 2) {
+                // Alternate lily pads and shoreline reeds.
+                spots = [
+                    [83, 67], [61, 69],
+                    [133, 68], [150, 71],
+                    [94, 71], [164, 65],
+                    [124, 70], [70, 73]
+                ];
+
+            } else if (sceneId == 4) {
+                // Flowers on cactus tips and arms.
+                spots = [
+                    [48, 37], [176, 50],
+                    [39, 44], [166, 46],
+                    [58, 49], [157, 56],
+                    [46, 42], [168, 54]
+                ];
+
+            } else if (sceneId == 5) {
+                // Trail flags, ending at the highest summit.
+                spots = [
+                    [34, 50], [68, 46],
+                    [84, 63], [106, 43],
+                    [144, 40], [174, 48],
+                    [191, 51], [126, 19]
+                ];
+
+            } else {
+                // Shells and starfish on the ocean islands.
+                spots = [
+                    [17, 65], [31, 64],
+                    [44, 64], [61, 65],
+                    [145, 65], [157, 64],
+                    [177, 64], [190, 65]
+                ];
+            }
+
+            for (var item = 0; item < stage * 2; item++) {
+                var px = spots[item][0];
+                var py = spots[item][1];
+
+                if (sceneId == 0) {
+                    // Flower stem.
+                    dc.setColor(
+                        0x00FF00,
+                        Graphics.COLOR_TRANSPARENT
+                    );
+
+                    dc.drawLine(px, py, px, py - 3);
+
+                    // Petals.
+                    dc.setColor(
+                        phase == 0 ? 0x00FFFF : 0xFF00FF,
+                        Graphics.COLOR_TRANSPARENT
+                    );
+
+                    dc.drawLine(
+                        px - 1, py - 4,
+                        px + 1, py - 4
+                    );
+
+                    dc.drawLine(px, py - 5, px, py - 3);
+
+                    dc.setColor(
+                        0xFFFF00,
+                        Graphics.COLOR_TRANSPARENT
+                    );
+
+                    dc.drawPoint(px, py - 4);
+
+                } else if (sceneId == 1) {
+                    // Mushroom stem.
+                    dc.setColor(
+                        0xFFFFFF,
+                        Graphics.COLOR_TRANSPARENT
+                    );
+
+                    dc.drawLine(px, py - 2, px, py);
+
+                    // Red cap.
+                    dc.setColor(
+                        0xFF0000,
+                        Graphics.COLOR_TRANSPARENT
+                    );
+
+                    dc.fillRectangle(px - 2, py - 4, 5, 2);
+
+                    dc.drawLine(
+                        px - 1, py - 5,
+                        px + 1, py - 5
+                    );
+
+                    dc.setColor(
+                        0xFFFFFF,
+                        Graphics.COLOR_TRANSPARENT
+                    );
+
+                    dc.drawPoint(px - 1, py - 4);
+
+                } else if (sceneId == 2) {
+                    dc.setColor(
+                        phase == 0 ? 0x00FFFF : 0x00FF00,
+                        Graphics.COLOR_TRANSPARENT
+                    );
+
+                    if (item % 2 == 0) {
+                        // Lily pad with a small notch.
+                        dc.drawLine(px - 2, py, px + 1, py);
+
+                        dc.drawLine(
+                            px - 2, py + 1,
+                            px + 2, py + 1
+                        );
+
+                        dc.setColor(
+                            0xFF00FF,
+                            Graphics.COLOR_TRANSPARENT
+                        );
+
+                        dc.drawPoint(px - 1, py - 1);
+
+                    } else {
+                        // Shoreline reeds.
+                        dc.drawLine(px, py, px, py - 5);
+
+                        dc.drawLine(
+                            px - 2, py,
+                            px - 3, py - 3
+                        );
+
+                        dc.drawLine(
+                            px + 2, py,
+                            px + 3, py - 4
+                        );
+
+                        dc.setColor(
+                            0xFFFF00,
+                            Graphics.COLOR_TRANSPARENT
+                        );
+
+                        dc.drawLine(px, py - 6, px, py - 5);
+                    }
+
+                } else if (sceneId == 4) {
+                    // Small cactus blossom.
+                    dc.setColor(
+                        0xFF00FF,
+                        Graphics.COLOR_TRANSPARENT
+                    );
+
+                    dc.drawLine(px - 1, py, px + 1, py);
+                    dc.drawLine(px, py - 1, px, py + 1);
+
+                    dc.setColor(
+                        0xFFFF00,
+                        Graphics.COLOR_TRANSPARENT
+                    );
+
+                    dc.drawPoint(px, py);
+
+                } else if (sceneId == 5) {
+                    // Trail flag pole.
+                    dc.setColor(
+                        0xFFFFFF,
+                        Graphics.COLOR_TRANSPARENT
+                    );
+
+                    dc.drawLine(px, py, px, py - 7);
+
+                    // The final summit gets a gold flag.
+                    dc.setColor(
+                        item == 7 ? 0xFFFF00 : 0xFF0000,
+                        Graphics.COLOR_TRANSPARENT
+                    );
+
+                    dc.fillPolygon([
+                        [px + 1, py - 7],
+                        [px + 5, py - 6],
+                        [px + 1, py - 4]
+                    ]);
+
+                } else {
+                    if (item % 2 == 0) {
+                        // Tiny shell.
+                        dc.setColor(
+                            0xFFFFFF,
+                            Graphics.COLOR_TRANSPARENT
+                        );
+
+                        dc.drawLine(
+                            px - 1, py - 1,
+                            px + 1, py - 1
+                        );
+
+                        dc.drawLine(px - 2, py, px + 2, py);
+
+                        dc.setColor(
+                            0xFF00FF,
+                            Graphics.COLOR_TRANSPARENT
+                        );
+
+                        dc.drawPoint(px, py - 1);
+
+                    } else {
+                        // Miniature starfish.
+                        dc.setColor(
+                            0xFFFF00,
+                            Graphics.COLOR_TRANSPARENT
+                        );
+
+                        dc.drawLine(px, py, px, py - 2);
+
+                        dc.drawLine(
+                            px - 2, py - 1,
+                            px + 2, py - 1
+                        );
+
+                        dc.drawLine(px, py, px - 1, py + 1);
+                        dc.drawLine(px, py, px + 1, py + 1);
+                    }
+                }
+            }
+        }
+
+        if (stage == 4) {
+            // Gold star when today's step goal is complete.
+            var starX = (dc.getWidth() / 2).toNumber();
+
+            dc.setColor(
+                0xFFFF00,
+                Graphics.COLOR_TRANSPARENT
+            );
+
+            dc.drawLine(starX - 3, 12, starX + 3, 12);
+            dc.drawLine(starX, 9, starX, 15);
+
+            dc.drawPoint(starX - 1, 11);
+            dc.drawPoint(starX + 1, 11);
+            dc.drawPoint(starX - 1, 13);
+            dc.drawPoint(starX + 1, 13);
+        }
+
+        dc.setPenWidth(1);
+
+        dc.setColor(
+            Graphics.COLOR_WHITE,
+            Graphics.COLOR_TRANSPARENT
+        );
+    }
+
+    function drawStepGoalWindows(dc as Dc,stage as Number) as Void {
+        // Match your existing city buildings.
+        var buildings = [
+            [17, 13, 18], [33, 12, 27],
+            [48, 16, 35], [68, 11, 23],
+            [83, 14, 41], [101, 15, 29],
+            [120, 11, 36], [135, 17, 24],
+            [156, 13, 33], [173, 17, 20]
+        ];
+
+        var windowIndex = 0;
+
+        dc.setColor(
+            0xFFFF00,
+            Graphics.COLOR_TRANSPARENT
+        );
+
+        for (var b = 0; b < buildings.size(); b++) {
+            var bx = buildings[b][0];
+            var bw = buildings[b][1];
+            var by = 74 - buildings[b][2];
+
+            for (var wy = by + 4; wy < 70; wy += 6) {
+                for (
+                    var wx = bx + 3;
+                    wx < bx + bw - 2;
+                    wx += 5
+                ) {
+                    // Add lights to windows originally left dark.
+                    if ((wx + wy + b) % 3 == 0) {
+                        if (windowIndex % 4 < stage) {
+                            dc.fillRectangle(wx, wy, 2, 2);
+                        }
+
+                        windowIndex++;
+                    }
+                }
+            }
+        }
+    }
+
     function getLandscapeColor(phase as Number,season as Number) as Number {
 
         if (season == 3) {
@@ -2558,30 +3468,42 @@ class Watch_FaceView extends WatchUi.WatchFace {
             return;
         }
 
-        // Land scenes don't need to retain the previous water bitmap.
         oceanBitmap = null;
         oceanPhase = -1;
-
         var light = 2;
-        if (phase == 2) {
-            light = 0;
-        } else if (phase == 1 || phase == 3) {
-            light = 1;
-        }
+        if (phase == 2) { light = 0; }
+        else if (phase == 1 || phase == 3) { light = 1; }
 
-        var index = season * 3 + light;
+        var index = _seasonFrom * 3 + light;
         var key = sceneId * 12 + index;
-
         if (groundBitmap == null || groundKey != key) {
+            // Release the last resource before loading the next one.
             groundBitmap = null;
             groundBitmap = WatchUi.loadResource(
                 getGroundResource(sceneId, index)
             ) as WatchUi.BitmapResource;
             groundKey = key;
         }
+        dc.drawBitmap(0, 62, groundBitmap);
 
-        if (groundBitmap != null) {
-            dc.drawBitmap(0, 62, groundBitmap);
+        if (_seasonFrom != _seasonTo && _seasonMix > 0.0) {
+            // The source texture is already painted on the screen.
+            // Keep only one ground resource resident at a time.
+            groundBitmap = null;
+            var targetIndex = _seasonTo * 3 + light;
+            groundBitmap = WatchUi.loadResource(
+                getGroundResource(sceneId, targetIndex)
+            ) as WatchUi.BitmapResource;
+            groundKey = sceneId * 12 + targetIndex;
+
+            // Mix the existing dithered textures in fine horizontal rows.
+            for (var row = 62; row < dc.getHeight(); row++) {
+                if (seasonRowThreshold(row) < _seasonMix) {
+                    dc.setClip(0, row, dc.getWidth(), 1);
+                    dc.drawBitmap(0, 62, groundBitmap);
+                }
+            }
+            dc.clearClip();
         }
     }
 
@@ -2674,82 +3596,90 @@ class Watch_FaceView extends WatchUi.WatchFace {
         return Rez.Drawables.GroundMeadowSummerDay;
     }
 
-    function drawLandscapeTree(dc as Dc,x as Number,baseY as Number,height as Number,phase as Number,season as Number,pine as Boolean) as Void {
-
+    function drawLandscapeTree(dc as Dc, x as Number, baseY as Number,
+        height as Number, phase as Number, season as Number, pine as Boolean) as Void {
         var topY = baseY - height;
-        var leafColor = getLandscapeColor(phase, season);
-
+        dc.setPenWidth(1);
         dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
         dc.drawLine(x, topY + 5, x, baseY);
 
         if (pine) {
-            // Evergreen silhouette
-            leafColor = phase == 0
-                ? Graphics.COLOR_DK_BLUE
-                : Graphics.COLOR_GREEN;
-
-            dc.setColor(leafColor, Graphics.COLOR_TRANSPARENT);
+            dc.setColor(phase == 0 ? Graphics.COLOR_DK_BLUE : Graphics.COLOR_GREEN,
+                Graphics.COLOR_TRANSPARENT);
             dc.fillPolygon([
                 [x, topY],
-                [x - 5, topY + height / 3],
-                [x - 3, topY + height / 3],
-                [x - 8, topY + height * 2 / 3],
-                [x - 5, topY + height * 2 / 3],
-                [x - 10, baseY - 3],
-                [x + 10, baseY - 3],
-                [x + 5, topY + height * 2 / 3],
-                [x + 8, topY + height * 2 / 3],
-                [x + 3, topY + height / 3],
-                [x + 5, topY + height / 3]
+                [x - 5, topY + height / 3], [x - 3, topY + height / 3],
+                [x - 8, topY + height * 2 / 3], [x - 5, topY + height * 2 / 3],
+                [x - 10, baseY - 3], [x + 10, baseY - 3],
+                [x + 5, topY + height * 2 / 3], [x + 8, topY + height * 2 / 3],
+                [x + 3, topY + height / 3], [x + 5, topY + height / 3]
             ]);
-
-            if (season == 3) {
-                dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
-                dc.drawLine(x - 3, topY + 5, x + 3, topY + 5);
-                dc.drawLine(
-                    x - 6,
-                    topY + height / 2,
-                    x + 6,
-                    topY + height / 2
-                );
-            }
-
-        } else if (season == 3) {
-            // Bare deciduous branches in winter
             dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
-            dc.drawLine(x, topY + 8, x - 5, topY + 3);
-            dc.drawLine(x, topY + 11, x + 6, topY + 5);
-            dc.drawLine(x, topY + 15, x - 6, topY + 10);
-
-        } else {
-            // Rounded deciduous canopy
-            var canopyRadius = (height / 4).toNumber();
-
-            if (canopyRadius < 4) {
-                canopyRadius = 4;
+            var upperSnow = Math.floor(3 * _seasonSnow).toNumber();
+            var lowerSnow = Math.floor(6 * _seasonSnow).toNumber();
+            if (upperSnow > 0) {
+                dc.drawLine(x - upperSnow, topY + 5, x + upperSnow, topY + 5);
             }
+            if (lowerSnow > 0) {
+                dc.drawLine(x - lowerSnow, topY + height / 2,
+                    x + lowerSnow, topY + height / 2);
+            }
+            return;
+        }
 
-            dc.setColor(leafColor, Graphics.COLOR_TRANSPARENT);
-            dc.fillCircle(x, topY + canopyRadius, canopyRadius);
-            dc.fillCircle(
-                x - canopyRadius / 2,
-                topY + canopyRadius + 3,
-                canopyRadius
-            );
-            dc.fillCircle(
-                x + canopyRadius / 2,
-                topY + canopyRadius + 3,
-                canopyRadius
-            );
+        // Draw branches first; the growing canopy hides them naturally.
+        dc.drawLine(x, topY + 8, x - 5, topY + 3);
+        dc.drawLine(x, topY + 11, x + 6, topY + 5);
+        dc.drawLine(x, topY + 15, x - 6, topY + 10);
 
-            if (phase != 0 && season == 0) {
-                dc.setColor(Graphics.COLOR_PINK, Graphics.COLOR_TRANSPARENT);
-                dc.drawPoint(x - 2, topY + canopyRadius);
-                dc.drawPoint(x + 2, topY + canopyRadius + 3);
+        var r = (height / 7).toNumber();
+        if (r < 2) { r = 2; }
+        var halfR = (r / 2).toNumber();
+        var canopyY = topY + r * 2;
+        var lean = (x % 3) - 1;
+        var clusters = [
+            [x, canopyY, r + 1],
+            [x - r, canopyY - r, r],
+            [x + r + lean, canopyY - r + 1, r],
+            [x - r * 2, canopyY + halfR, r],
+            [x + r * 2, canopyY + 1, r],
+            [x - r, canopyY + r, r],
+            [x + r + lean, canopyY + r + 1, r]
+        ];
 
-            } else if (phase != 0 && season == 2) {
-                dc.setColor(Graphics.COLOR_RED, Graphics.COLOR_TRANSPARENT);
-                dc.fillCircle(x - 2, topY + canopyRadius + 1, 2);
+        for (var leaf = 0; leaf < clusters.size(); leaf++) {
+            if (seasonDetailThreshold(x, baseY, leaf) >= _seasonLeaves) {
+                continue;
+            }
+            var cx = clusters[leaf][0];
+            var cy = clusters[leaf][1];
+            var color = Graphics.COLOR_GREEN;
+            if (_seasonAutumn > seasonDetailThreshold(x, baseY, leaf + 19)) {
+                color = Graphics.COLOR_YELLOW;
+            }
+            if (phase == 0) { color = Graphics.COLOR_DK_BLUE; }
+            dc.setColor(color, Graphics.COLOR_TRANSPARENT);
+            dc.fillCircle(cx, cy, clusters[leaf][2]);
+        }
+
+        // Paint blossoms/apples last so later leaf clusters cannot cover them.
+        if (phase != 0) {
+            for (var detail = 0; detail < clusters.size(); detail++) {
+                if (seasonDetailThreshold(x, baseY, detail) >= _seasonLeaves) {
+                    continue;
+                }
+                var dx = clusters[detail][0];
+                var dy = clusters[detail][1];
+                if (detail % 2 == 1 &&
+                    _seasonBloom > seasonDetailThreshold(x, baseY, detail + 43)) {
+                    dc.setColor(Graphics.COLOR_PINK, Graphics.COLOR_TRANSPARENT);
+                    dc.drawPoint(dx, dy);
+                }
+                if (detail % 3 == 0 &&
+                    _seasonAutumn > seasonDetailThreshold(x, baseY, detail + 19)) {
+                    dc.setColor(Graphics.COLOR_RED, Graphics.COLOR_TRANSPARENT);
+                    dc.fillRectangle(dx - 1, dy, 2, 2);
+                }
             }
         }
     }
@@ -2763,19 +3693,12 @@ class Watch_FaceView extends WatchUi.WatchFace {
         dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
         dc.drawRectangle(x, y, width, height);
 
-        // Roof
-        dc.setColor(
-            season == 3
-                ? Graphics.COLOR_WHITE
-                : Graphics.COLOR_RED,
-            Graphics.COLOR_TRANSPARENT
-        );
-
-        dc.fillPolygon([
+        // Red roof gains/melts snow gradually.
+        fillSeasonalPolygon(dc, [
             [x - 3, y],
             [x + width / 2, y - 9],
             [x + width + 3, y]
-        ]);
+        ], Graphics.COLOR_RED, Graphics.COLOR_WHITE, _seasonSnow);
 
         // Door
         dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
@@ -2810,14 +3733,8 @@ class Watch_FaceView extends WatchUi.WatchFace {
             [rightX, baseY]
         ]);
 
-        // Snow extends farther down the mountain in winter.
-        var snowDepth = 9;
-
-        if (season == 3) {
-            snowDepth = 19;
-        } else if (season == 0) {
-            snowDepth = 13;
-        }
+        // Snowline gradually moves up/down the mountain.
+        var snowDepth = 9 + Math.floor(10 * _seasonSnow).toNumber();
 
         var fraction = snowDepth.toFloat() / (baseY - peakY);
 

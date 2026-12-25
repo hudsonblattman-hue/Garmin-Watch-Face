@@ -10,7 +10,10 @@ Created by **Hudson Blattman**, with ChatGPT as a coding and learning partner.
 - Date, battery percentage, and a notification indicator.
 - Red, yellow, and green battery levels, plus an overlaid charging symbol.
 - Outdoor temperature with a thermometer whose fill height and color change with temperature.
-- Seven weekday landscapes with seasonal details.
+- Seven weekday landscapes with gradual seasonal changes.
+- A tiny daily visitor: rabbit, deer, sailboat, rooftop bird, lizard, mountain goat, or seabird.
+- Scenery rewards at 25%, 50%, 75%, and 100% of the daily step goal.
+- An outer seconds ring that uses partial updates in low-power mode.
 - Sunrise, daytime, sunset, and nighttime appearances.
 - Dithered sky, ocean, and ground textures that suggest additional shades using the watch's eight supported colors.
 - Moving clouds with varied shapes, flat bottoms, and highlights near the sun.
@@ -32,7 +35,28 @@ Created by **Hudson Blattman**, with ChatGPT as a coding and learning partner.
 | Friday | Mountains |
 | Saturday | Ocean islands |
 
-Seasons use a Northern Hemisphere calendar: spring in March-May, summer in June-August, fall in September-November, and winter in December-February.
+Seasons use a Northern Hemisphere calendar. Instead of changing the entire scene on one date, the watch face gradually mixes existing ground textures and changes foliage, flowers, and snow coverage:
+
+| Month | Transition |
+| --- | --- |
+| February | Snow melts and winter ground transitions toward spring |
+| March | Leaves and blossoms appear |
+| June | Spring textures transition toward summer and seasonal blossoms fade |
+| September | Green foliage and summer ground transition toward autumn |
+| November | Leaves thin out, snow grows, and autumn ground transitions toward winter |
+
+Snow caps on trees, the cabin, city roofs, and mountains follow the same seasonal snow amount. The desert retains its sandy dunes. Step-goal decorations remain independent rewards.
+
+### Preview a seasonal transition
+
+In `onUpdate()`, uncomment the two existing preview assignments and choose a month and day:
+
+```monkeyc
+sceneMonth = 9;
+sceneDay = 15;
+```
+
+Compare the beginning, middle, and end of a transition month. Use a daytime forest or meadow scene to see foliage colors clearly. The preview changes seasonal appearance; the displayed date, weekday selection, holidays, and step count still use real data. Comment the preview assignments out afterward.
 
 ## Holidays
 
@@ -112,6 +136,16 @@ weatherScene = 8; // Preview thunderstorms
 
 Comment out or remove the assignment after testing to restore actual weather. Also check for temporary `sceneId`, `season`, or `holiday` overrides before installing a normal-use build.
 
+## Calendar checks
+
+If Node.js 18 or newer is installed, run from the repository root:
+
+```sh
+node --test tests/season_calendar.test.cjs
+```
+
+These checks execute the pure calendar functions extracted from the Monkey C source, with their return-type annotations removed. They check transition endpoints, leap years, coverage ranges, and month boundaries. They do not compile Monkey C or validate rendering, memory use, or Garmin's partial-update power budget. Build with the Connect IQ SDK and test the Forerunner 55 simulator/device before installing a release.
+
 ## Project files
 
 | Path | Purpose |
@@ -121,6 +155,7 @@ Comment out or remove the assignment after testing to restore actual weather. Al
 | `manifest.xml` | Application metadata, supported devices, and permissions |
 | `monkey.jungle` | Build configuration |
 | `.gitignore` | Files excluded from Git tracking |
+| `tests/season_calendar.test.cjs` | Optional calendar checks using Node.js |
 
 Keep resource IDs and filenames consistent with the references in the code. Preserve the resource folder structure when downloading or uploading the project.
 
@@ -129,3 +164,4 @@ Keep resource IDs and filenames consistent with the references in the code. Pres
 Keep the Garmin developer signing key outside the repository. Generated output such as `bin/`, `gen/`, `.prg`, and `.iq` files can be rebuilt and does not need to be committed.
 
 When uploading through GitHub's website, manually exclude those files: the web uploader does not apply `.gitignore` rules.
+
