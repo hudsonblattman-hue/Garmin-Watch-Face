@@ -4,4 +4,8 @@
     <property id="ForegroundColor" type="number">0xFF0000</property>
     <property id="UseMilitaryFormat" type="boolean">false</property>
 
+    <property id="SceneChoice" type="number">0</property>
+    <property id="EnableAnimations" type="boolean">true</property>
+
 </properties>
+

@@ -13,4 +13,16 @@
     <string id="ColorBlue">Blue</string>
     <string id="ColorRed">Red</string>
 
+    <string id="SceneChoiceTitle">Landscape</string>
+    <string id="EnableAnimationsTitle">Scenery and weather animations</string>
+    <string id="WeekdayRotation">Automatic weekday rotation</string>
+    <string id="SceneMeadow">Rolling hills and meadow</string>
+    <string id="SceneForest">Forest</string>
+    <string id="SceneLake">Lake and cabin</string>
+    <string id="SceneCity">City skyline</string>
+    <string id="SceneDesert">Desert</string>
+    <string id="SceneMountains">Mountains</string>
+    <string id="SceneIslands">Ocean islands</string>
+
 </strings>
+

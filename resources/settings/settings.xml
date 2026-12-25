@@ -22,4 +22,21 @@
         <settingConfig type="boolean" />
     </setting>
 
+    <setting propertyKey="@Properties.SceneChoice" title="@Strings.SceneChoiceTitle">
+        <settingConfig type="list">
+            <listEntry value="0">@Strings.WeekdayRotation</listEntry>
+            <listEntry value="1">@Strings.SceneMeadow</listEntry>
+            <listEntry value="2">@Strings.SceneForest</listEntry>
+            <listEntry value="3">@Strings.SceneLake</listEntry>
+            <listEntry value="4">@Strings.SceneCity</listEntry>
+            <listEntry value="5">@Strings.SceneDesert</listEntry>
+            <listEntry value="6">@Strings.SceneMountains</listEntry>
+            <listEntry value="7">@Strings.SceneIslands</listEntry>
+        </settingConfig>
+    </setting>
+    <setting propertyKey="@Properties.EnableAnimations" title="@Strings.EnableAnimationsTitle">
+        <settingConfig type="boolean" />
+    </setting>
+
 </settings>
+
