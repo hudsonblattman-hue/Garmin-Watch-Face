@@ -1,3 +1,4 @@
+import Toybox.Application;
 import Toybox.Graphics;
 import Toybox.Lang;
 import Toybox.System;
@@ -43,6 +44,7 @@ class Watch_FaceView extends WatchUi.WatchFace {
     private var _lightningX = 110;
     private var _gustStart = 0.0;
     private var _ringSecond = 0;
+    private var _animationsEnabled = true;
 
     function initialize() {
         WatchFace.initialize();
@@ -86,6 +88,7 @@ class Watch_FaceView extends WatchUi.WatchFace {
 
     function onUpdate(dc as Dc) as Void {
         dc.setPenWidth(1);
+        syncAnimationSettings();
 
         var now = Time.now();
         var clockTime = System.getClockTime();
@@ -128,7 +131,7 @@ class Watch_FaceView extends WatchUi.WatchFace {
         // 4 desert, 5 mountains, 6 ocean islands
         var weekdayScenes = [0, 1, 2, 3, 4, 5, 6];
 
-        var sceneId = weekdayScenes[calendarDate.day_of_week - 1];
+        var sceneId = preferredScene(weekdayScenes[calendarDate.day_of_week - 1]);
         // Change these two preview values to test seasonal transitions.
         var sceneMonth = calendarDate.month;
         var sceneDay = calendarDate.day;
@@ -337,8 +340,14 @@ class Watch_FaceView extends WatchUi.WatchFace {
             );
         }
 
+        drawShootingStar(dc, phase, weatherScene);
+
         // Overcast clouds, rain, or snow cover the sky.
         drawWeatherOverlay(dc, weatherScene, phase);
+
+        if (sceneId == 2 || sceneId == 6) {
+            drawWaterWaves(dc, sceneId, phase);
+        }
 
         // Reflections appear only on the lake and ocean.
         if (
@@ -354,6 +363,10 @@ class Watch_FaceView extends WatchUi.WatchFace {
 
         // Islands appear in front of the sky and reflections.
         drawDailyScene(dc, sceneId, phase, season, holiday);
+
+        if (sceneId == 2) {
+            drawCabinSmoke(dc, phase);
+        }
 
         drawDailyVisitor(dc, sceneId, phase, season);
 
@@ -515,6 +528,99 @@ class Watch_FaceView extends WatchUi.WatchFace {
             Graphics.COLOR_TRANSPARENT
         );
         drawSecondsRing(dc);
+    }
+
+    // 0 keeps the weekday rotation; 1..7 select meadow through islands.
+    function preferredScene(weekdayScene as Number) as Number {
+        var choice = Application.Properties.getValue("SceneChoice");
+        if (choice instanceof Number && choice >= 1 && choice <= 7) {
+            return choice - 1;
+        }
+        return weekdayScene;
+    }
+
+    function syncAnimationSettings() as Void {
+        var enabled = Application.Properties.getValue("EnableAnimations") != false;
+        if (enabled != _animationsEnabled) {
+            _weatherLastTick = System.getTimer();
+            _gustStart = _weatherSeconds;
+            _nextFlash = _weatherSeconds + 1.5;
+        }
+        _animationsEnabled = enabled;
+
+        if (!_animationsEnabled) {
+            _flashActive = false;
+            if (_weatherTimer != null) {
+                _weatherTimer.stop();
+                _weatherTimer = null;
+            }
+        } else if (_weatherAwake && _weatherTimer == null) {
+            _weatherTimer = new Timer.Timer();
+            _weatherTimer.start(method(:weatherAnimationTick), 200, true);
+        }
+    }
+
+    function drawShootingStar(dc as Dc, phase as Number, weather as Number) as Void {
+        if (!_animationsEnabled || !_weatherAwake || phase != 0 ||
+            (weather != 0 && weather != 1 && weather != 5)) { return; }
+        // First streak two seconds after waking, then every 32 seconds awake.
+        var age = wrapWeather(_weatherSeconds - _gustStart, 32.0);
+        if (age < 2.0 || age >= 3.5) { return; }
+        var progress = (age - 2.0) / 1.5;
+        var x = (54 + 100 * progress).toNumber();
+        var y = (22 + 28 * progress).toNumber();
+        var tail = (2 + 12 * (1.0 - progress)).toNumber();
+        dc.setClip(0, 0, dc.getWidth(), 62);
+        dc.setPenWidth(1);
+        dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
+        dc.drawLine(x - tail, y - (tail / 3).toNumber(), x, y);
+        dc.drawPoint(x + 1, y);
+        dc.clearClip();
+    }
+
+    function drawCabinSmoke(dc as Dc, phase as Number) as Void {
+        // Chimney joins the right side of the existing cabin roof.
+        dc.setPenWidth(1);
+        dc.setColor(Graphics.COLOR_BLACK, Graphics.COLOR_TRANSPARENT);
+        dc.fillRectangle(47, 39, 4, 10);
+        dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
+        dc.drawLine(47, 39, 51, 39);
+        dc.drawLine(47, 40, 47, 47);
+        var motion = 0.0;
+        if (_animationsEnabled && _weatherAwake) {
+            motion = wrapWeather(_weatherSeconds - _gustStart, 4.8);
+        }
+        dc.setColor(phase == 0 ? Graphics.COLOR_DK_BLUE : Graphics.COLOR_WHITE,
+            Graphics.COLOR_TRANSPARENT);
+        for (var puff = 0; puff < 3; puff++) {
+            var rise = wrapWeather(motion + puff * 1.6, 4.8) / 4.8;
+            var x = (49 + _windDirection * rise * 12).toNumber();
+            var y = (37 - rise * 15).toNumber();
+            var radius = 1 + Math.floor(rise * 2).toNumber();
+            // Sparse outlines suggest wisps without an opaque smoke panel.
+            dc.drawCircle(x, y, radius);
+            if (puff != 1) { dc.drawPoint(x + _windDirection * (radius + 1), y); }
+        }
+    }
+
+    function drawWaterWaves(dc as Dc, sceneId as Number, phase as Number) as Void {
+        var motion = 0.0;
+        if (_animationsEnabled && _weatherAwake) {
+            motion = wrapWeather(_weatherSeconds - _gustStart, 3.6);
+        }
+        dc.setPenWidth(1);
+        dc.setColor(phase == 0 ? Graphics.COLOR_DK_BLUE : 0x00FFFF,
+            Graphics.COLOR_TRANSPARENT);
+        // Draw before the land so the shores naturally cover stray wave edges.
+        for (var wave = 0; wave < 4; wave++) {
+            var progress = wrapWeather(motion + wave * 0.9, 3.6) / 3.6;
+            var x = sceneId == 2 ? 94 + wave * 12 : 44 + wave * 39;
+            var y = (65 + progress * 13).toNumber();
+            var halfWidth = 3 + Math.floor(progress * 3).toNumber();
+            dc.drawLine(x - halfWidth, y, x - 1, y + 1);
+            dc.drawLine(x - 1, y + 1, x + 2, y + 1);
+            dc.drawLine(x + 2, y + 1, x + halfWidth, y);
+        }
     }
 
     function getWeatherScene(condition) as Number {
@@ -2398,6 +2504,11 @@ class Watch_FaceView extends WatchUi.WatchFace {
 
     function updateWeatherMotion(conditions,scene as Number) as Void {
         var tick = System.getTimer();
+        if (!_animationsEnabled) {
+            _weatherLastTick = tick;
+            _flashActive = false;
+            return;
+        }
         var elapsed = 0.0;
 
         if (_weatherLastTick >= 0) {
@@ -2525,6 +2636,7 @@ class Watch_FaceView extends WatchUi.WatchFace {
 
         if (
             scene == 5 &&
+            _animationsEnabled &&
             _weatherAwake &&
             gust >= 0.5 &&
             gust < 4.5
@@ -2642,7 +2754,7 @@ class Watch_FaceView extends WatchUi.WatchFace {
     }
 
     function weatherAnimationTick() as Void {
-        if (_weatherAwake) {
+        if (_weatherAwake && _animationsEnabled) {
             WatchUi.requestUpdate();
         }
     }
@@ -3775,15 +3887,7 @@ class Watch_FaceView extends WatchUi.WatchFace {
         _weatherLastTick = System.getTimer();
         _nextFlash = _weatherSeconds + 1.5;
 
-        if (_weatherTimer == null) {
-            _weatherTimer = new Timer.Timer();
-        }
-
-        _weatherTimer.start(
-            method(:weatherAnimationTick),
-            200,
-            true
-        );
+        syncAnimationSettings();
 
         WatchUi.requestUpdate();
     }

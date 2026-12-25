@@ -22,6 +22,17 @@ Created by **Hudson Blattman**, with ChatGPT as a coding and learning partner.
 - Sun and moon reflections on the lake and ocean.
 - Weather effects for rain, heavy rain, snow, heavy snow, rain/snow mix, wind, fog, mist, and thunderstorms.
 - Holiday decorations positioned for each landscape.
+- Occasional shooting stars on clear/windy nights, drifting cabin chimney smoke, and gentle lake/ocean waves.
+- Settings for a fixed landscape or automatic weekday rotation, and a scenery/weather animation toggle.
+
+## Landscape and animation settings
+
+Use this watch face's Settings in the Connect IQ phone app (for the store-installed version). In the simulator, use File > Edit Persistent App Settings to test the same properties.
+
+- **Landscape:** automatic weekday rotation (default), or any one of the seven landscapes. Date, weather, seasons, and holidays still use real data.
+- **Scenery and weather animations:** on by default. Turning it off freezes clouds and precipitation, stops gusts/flashes and shooting stars, and leaves static smoke/wave details. The time and outer seconds ring still update.
+
+The new effects animate only while the watch face is awake, using the existing 200 ms timer. Sleep stops that timer; partial updates remain dedicated to the seconds ring. On a clear or windy night, a shooting star appears about two seconds after waking, then every 32 seconds if it stays awake. Smoke follows the cloud wind direction on the lake/cabin scene; waves appear only on lake/ocean scenes. These effects use drawing primitives and add no bitmaps.
 
 ## Weekly landscapes
 
@@ -164,4 +175,5 @@ Keep resource IDs and filenames consistent with the references in the code. Pres
 Keep the Garmin developer signing key outside the repository. Generated output such as `bin/`, `gen/`, `.prg`, and `.iq` files can be rebuilt and does not need to be committed.
 
 When uploading through GitHub's website, manually exclude those files: the web uploader does not apply `.gitignore` rules.
+
 
