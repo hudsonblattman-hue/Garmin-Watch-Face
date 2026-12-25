@@ -372,6 +372,8 @@ class Watch_FaceView extends WatchUi.WatchFace {
 
         drawWeatherForeground(dc, weatherScene);
 
+        drawSeasonalParticles(dc, sceneId, phase, season, weatherScene);
+
         // White text over the darker ground textures.
         dc.setColor(
             _flashActive ? Graphics.COLOR_BLACK : Graphics.COLOR_WHITE,
@@ -621,6 +623,86 @@ class Watch_FaceView extends WatchUi.WatchFace {
             dc.drawLine(x - 1, y + 1, x + 2, y + 1);
             dc.drawLine(x + 2, y + 1, x + halfWidth, y);
         }
+    }
+
+    function drawSeasonalParticles(dc as Dc, sceneId as Number,
+        phase as Number, season as Number, weather as Number) as Void {
+        if (!_animationsEnabled || !_weatherAwake || sceneId == 4) { return; }
+        // City rooftops and alpine peaks get snow wisps, not petals or fireflies.
+        if (season != 3 && (sceneId == 3 || sceneId == 5)) { return; }
+        if (season < 0 || season > 3 || weather == 8 ||
+            weather == 9 || weather == 10) { return; }
+        if (season == 1 &&
+            (phase != 0 || (weather != 0 && weather != 1 && weather != 5))) {
+            return;
+        }
+
+        var time = _weatherSeconds - _gustStart;
+        dc.setPenWidth(1);
+        // Keep particles in the scenery; time/date and indicators draw afterward.
+        dc.setClip(0, 20, dc.getWidth(), 61);
+        for (var particle = 0; particle < 3; particle++) {
+            var age = wrapWeather(time + particle * 6.0, 18.0);
+            if (season == 1) {
+                // Low, wandering yellow lights with staggered blink cycles.
+                var glow = wrapWeather(time + particle * 1.1, 3.8);
+                if (glow > 2.3) { continue; }
+                var fx = (43 + particle * 59 +
+                    Math.sin(time * 0.7 + particle * 2) * 7).toNumber();
+                var fy = (65 + particle * 3 +
+                    Math.sin(time * 0.9 + particle) * 4).toNumber();
+                dc.setColor(Graphics.COLOR_YELLOW, Graphics.COLOR_TRANSPARENT);
+                dc.fillRectangle(fx, fy, 2, 2);
+                if (glow > 0.7 && glow < 1.6) {
+                    dc.drawPoint(fx - 1, fy);
+                    dc.drawPoint(fx + 2, fy + 1);
+                }
+                continue;
+            }
+
+            // A short drift followed by a pause; at most two wisps at once.
+            if (age >= 6.5) { continue; }
+            var originX = 160;
+            var originY = 44;
+            if (sceneId == 1) {
+                originX = 40 + particle * 48;
+                originY = 39 + particle * 4;
+            } else if (sceneId == 2) {
+                originX = particle == 0 ? 16 : (particle == 1 ? 178 : 196);
+                originY = particle == 0 ? 44 : (particle == 1 ? 40 : 50);
+            } else if (sceneId == 3) {
+                originX = 48 + particle * 35;
+                originY = 35 + particle * 4;
+            } else if (sceneId == 5) {
+                originX = particle == 0 ? 53 : (particle == 1 ? 141 : 104);
+                originY = particle == 0 ? 34 : (particle == 1 ? 31 : 43);
+            } else if (sceneId == 6) {
+                originX = particle == 1 ? 143 : 64;
+                originY = 52;
+            }
+
+            var progress = age / 6.5;
+            var drift = _windDirection * progress * 22;
+            var sway = Math.sin(age * 2.0 + particle) * 3;
+            var x = (originX + drift + sway).toNumber();
+            var y = (originY + progress * (season == 3 ? 11 : 24)).toNumber();
+            if (season == 0) {
+                dc.setColor(Graphics.COLOR_PINK, Graphics.COLOR_TRANSPARENT);
+                dc.drawLine(x, y, x + 1, y + 1);
+                dc.drawPoint(x + 1, y);
+            } else if (season == 2) {
+                dc.setColor(Graphics.COLOR_YELLOW, Graphics.COLOR_TRANSPARENT);
+                var tilt = Math.sin(age * 2.0) >= 0 ? 1 : -1;
+                dc.drawLine(x - 1, y - tilt, x + 1, y + tilt);
+                dc.setColor(Graphics.COLOR_RED, Graphics.COLOR_TRANSPARENT);
+                dc.drawPoint(x + 2, y + tilt);
+            } else {
+                dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
+                dc.drawLine(x, y, x + 1, y);
+                dc.drawPoint(x + _windDirection * 4, y - 2);
+            }
+        }
+        dc.clearClip();
     }
 
     function getWeatherScene(condition) as Number {
