@@ -45,6 +45,8 @@ class Watch_FaceView extends WatchUi.WatchFace {
     private var _gustStart = 0.0;
     private var _ringSecond = 0;
     private var _animationsEnabled = true;
+    private var _weatherSnow = 0.0;
+    private var _snowLastTick = -1;
 
     function initialize() {
         WatchFace.initialize();
@@ -191,6 +193,7 @@ class Watch_FaceView extends WatchUi.WatchFace {
         // weatherScene = 10; // Heavy snow
 
         updateWeatherMotion(conditions, weatherScene);
+        updateWeatherSnow(weatherScene);
 
         // Solar times, with defaults when location/data is unavailable.
         var sunriseMinutes = 6 * 60;
@@ -347,6 +350,7 @@ class Watch_FaceView extends WatchUi.WatchFace {
 
         if (sceneId == 2 || sceneId == 6) {
             drawWaterWaves(dc, sceneId, phase);
+            drawRainSplashes(dc, sceneId, phase, weatherScene);
         }
 
         // Reflections appear only on the lake and ocean.
@@ -701,6 +705,70 @@ class Watch_FaceView extends WatchUi.WatchFace {
                 dc.drawLine(x, y, x + 1, y);
                 dc.drawPoint(x + _windDirection * 4, y - 2);
             }
+        }
+        dc.clearClip();
+    }
+
+    function updateWeatherSnow(weather as Number) as Void {
+        var tick = System.getTimer();
+        var elapsed = 0.0;
+        if (_snowLastTick >= 0) {
+            elapsed = (tick - _snowLastTick) / 1000.0;
+            if (elapsed < 0.0) { elapsed = 0.0; }
+            if (elapsed > 300.0) { elapsed = 300.0; }
+        }
+        _snowLastTick = tick;
+
+        if (weather == 4 || weather == 10 || weather == 11) {
+            var secondsToCover = weather == 10 ? 90.0 : (weather == 11 ? 360.0 : 180.0);
+            // A small first dusting is visible without waiting several minutes.
+            if (_weatherSnow <= 0.0) {
+                _weatherSnow = weather == 10 ? 0.35 : (weather == 11 ? 0.12 : 0.20);
+            }
+            _weatherSnow += elapsed / secondsToCover;
+        } else {
+            var secondsToMelt = (weather == 3 || weather == 8 || weather == 9)
+                ? 180.0 : 900.0;
+            _weatherSnow -= elapsed / secondsToMelt;
+        }
+        if (_weatherSnow < 0.0) { _weatherSnow = 0.0; }
+        if (_weatherSnow > 1.0) { _weatherSnow = 1.0; }
+    }
+
+    function scenerySnowCover() {
+        // Calendar winter snow remains a minimum; weather adds coverage above it.
+        return _weatherSnow > _seasonSnow ? _weatherSnow : _seasonSnow;
+    }
+
+    function drawRainSplashes(dc as Dc, sceneId as Number,
+        phase as Number, weather as Number) as Void {
+        if (!_animationsEnabled || !_weatherAwake ||
+            (sceneId != 2 && sceneId != 6)) { return; }
+        if (weather != 3 && weather != 8 && weather != 9 && weather != 11) {
+            return;
+        }
+        var time = _weatherSeconds - _gustStart;
+        var count = weather == 8 || weather == 9 ? 8 : (weather == 11 ? 3 : 5);
+        dc.setPenWidth(1);
+        dc.setClip(0, 68, dc.getWidth(), 15);
+        dc.setColor(phase == 0 ? 0x00FFFF : Graphics.COLOR_WHITE,
+            Graphics.COLOR_TRANSPARENT);
+        for (var splash = 0; splash < count; splash++) {
+            var clock = time + splash * 0.23;
+            var age = wrapWeather(clock, 1.7);
+            if (age >= 1.0) { continue; }
+            var cycle = Math.floor(clock / 1.7).toNumber();
+            var seed = splash * 37 + cycle * 19;
+            var x = sceneId == 2 ? 91 + seed % 48 : 26 + seed % 155;
+            var y = 70 + (splash * 7 + cycle * 3) % 10;
+            var radius = 1 + Math.floor(age * 4).toNumber();
+            if (age < 0.25) {
+                dc.drawPoint(x - 1, y - 2);
+                dc.drawPoint(x + 1, y - 1);
+            }
+            dc.drawLine(x - radius, y, x - 1, y + 1);
+            if (age < 0.75) { dc.drawLine(x - 1, y + 1, x + 1, y + 1); }
+            dc.drawLine(x + 1, y + 1, x + radius, y);
         }
         dc.clearClip();
     }
@@ -3802,6 +3870,7 @@ class Watch_FaceView extends WatchUi.WatchFace {
     function drawLandscapeTree(dc as Dc, x as Number, baseY as Number,
         height as Number, phase as Number, season as Number, pine as Boolean) as Void {
         var topY = baseY - height;
+        var snowCover = scenerySnowCover();
         dc.setPenWidth(1);
         dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
         dc.drawLine(x, topY + 5, x, baseY);
@@ -3818,14 +3887,18 @@ class Watch_FaceView extends WatchUi.WatchFace {
                 [x + 3, topY + height / 3], [x + 5, topY + height / 3]
             ]);
             dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
-            var upperSnow = Math.floor(3 * _seasonSnow).toNumber();
-            var lowerSnow = Math.floor(6 * _seasonSnow).toNumber();
+            var upperSnow = Math.floor(3 * snowCover).toNumber();
+            var lowerSnow = Math.floor(6 * snowCover).toNumber();
             if (upperSnow > 0) {
                 dc.drawLine(x - upperSnow, topY + 5, x + upperSnow, topY + 5);
             }
             if (lowerSnow > 0) {
                 dc.drawLine(x - lowerSnow, topY + height / 2,
                     x + lowerSnow, topY + height / 2);
+            }
+            var baseSnow = Math.floor(8 * snowCover).toNumber();
+            if (baseSnow > 0) {
+                dc.drawLine(x - baseSnow, baseY - 4, x + baseSnow, baseY - 4);
             }
             return;
         }
@@ -3885,6 +3958,24 @@ class Watch_FaceView extends WatchUi.WatchFace {
                 }
             }
         }
+        // Rest snow along the upper leaf clusters, or exposed winter branches.
+        if (snowCover > 0.0) {
+            dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
+            for (var cap = 0; cap < clusters.size(); cap++) {
+                if (seasonDetailThreshold(x, baseY, cap) >= _seasonLeaves) { continue; }
+                var capRadius = clusters[cap][2];
+                var capWidth = Math.floor((capRadius + 1) * 0.65 * snowCover).toNumber();
+                if (capWidth > 0) {
+                    var capX = clusters[cap][0];
+                    var capY = clusters[cap][1] - capRadius + 1;
+                    dc.drawLine(capX - capWidth, capY, capX + capWidth, capY);
+                }
+            }
+            if (_seasonLeaves < 0.5 && snowCover >= 0.3) {
+                dc.drawLine(x - 5, topY + 2, x - 2, topY + 2);
+                dc.drawLine(x + 3, topY + 4, x + 6, topY + 4);
+            }
+        }
     }
 
     function drawLandscapeHouse(dc as Dc,x as Number,y as Number,width as Number,height as Number,phase as Number,season as Number) as Void {
@@ -3901,7 +3992,7 @@ class Watch_FaceView extends WatchUi.WatchFace {
             [x - 3, y],
             [x + width / 2, y - 9],
             [x + width + 3, y]
-        ], Graphics.COLOR_RED, Graphics.COLOR_WHITE, _seasonSnow);
+        ], Graphics.COLOR_RED, Graphics.COLOR_WHITE, scenerySnowCover());
 
         // Door
         dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
