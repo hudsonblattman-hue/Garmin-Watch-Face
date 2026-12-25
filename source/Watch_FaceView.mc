@@ -47,6 +47,11 @@ class Watch_FaceView extends WatchUi.WatchFace {
     private var _animationsEnabled = true;
     private var _weatherSnow = 0.0;
     private var _snowLastTick = -1;
+    private var _batterySaverActive = false;
+    private var _surprisesEnabled = true;
+    private var _surpriseRoll = 1;
+    private var _lastRainTick = -1;
+    private var _rainbowUntil = -1;
 
     function initialize() {
         WatchFace.initialize();
@@ -194,6 +199,8 @@ class Watch_FaceView extends WatchUi.WatchFace {
 
         updateWeatherMotion(conditions, weatherScene);
         updateWeatherSnow(weatherScene);
+        updateRareWeather(weatherScene, conditions != null && conditions.condition != null);
+        // _rainbowUntil = System.getTimer() + 300000; // Daytime rainbow preview.
 
         // Solar times, with defaults when location/data is unavailable.
         var sunriseMinutes = 6 * 60;
@@ -316,6 +323,8 @@ class Watch_FaceView extends WatchUi.WatchFace {
         }
         // drawStripedSky(dc, phase);
 
+        drawRareSurprises(dc, phase, weatherScene);
+
         var moonPhase = calculateMoonPhase();
 
         // Sun or moon
@@ -377,6 +386,9 @@ class Watch_FaceView extends WatchUi.WatchFace {
         drawWeatherForeground(dc, weatherScene);
 
         drawSeasonalParticles(dc, sceneId, phase, season, weatherScene);
+
+        var personalDate = personalDateToday(calendarDate.month, calendarDate.day);
+        drawPersonalDate(dc, personalDate);
 
         // White text over the darker ground textures.
         dc.setColor(
@@ -546,7 +558,12 @@ class Watch_FaceView extends WatchUi.WatchFace {
     }
 
     function syncAnimationSettings() as Void {
-        var enabled = Application.Properties.getValue("EnableAnimations") != false;
+        var stats = System.getSystemStats();
+        _batterySaverActive = Application.Properties.getValue("AutoBatterySaver") != false &&
+            batterySaverNeeded(stats.battery, stats.charging, _batterySaverActive);
+        _surprisesEnabled = Application.Properties.getValue("RareSurprises") != false;
+        var enabled = Application.Properties.getValue("EnableAnimations") != false &&
+            !_batterySaverActive;
         if (enabled != _animationsEnabled) {
             _weatherLastTick = System.getTimer();
             _gustStart = _weatherSeconds;
@@ -771,6 +788,155 @@ class Watch_FaceView extends WatchUi.WatchFace {
             dc.drawLine(x + 1, y + 1, x + radius, y);
         }
         dc.clearClip();
+    }
+
+    function batterySaverNeeded(level, charging as Boolean, wasSaving as Boolean) as Boolean {
+        if (charging || level > 20) { return false; }
+        if (level < 20) { return true; }
+        return wasSaving;
+    }
+
+    function updateRareWeather(weather as Number, known as Boolean) as Void {
+        if (!_surprisesEnabled) {
+            _lastRainTick = -1;
+            _rainbowUntil = -1;
+            return;
+        }
+        if (!known) { return; }
+        var tick = System.getTimer();
+        if (weather == 3 || weather == 8 || weather == 9 || weather == 11) {
+            _lastRainTick = tick;
+            _rainbowUntil = -1;
+        } else if ((weather == 0 || weather == 1 || weather == 5) && _lastRainTick >= 0) {
+            var sinceRain = tick - _lastRainTick;
+            if (sinceRain >= 0 && sinceRain <= 1200000) {
+                _rainbowUntil = tick + 300000;
+            }
+            _lastRainTick = -1;
+        }
+    }
+
+    function drawRareSurprises(dc as Dc, phase as Number, weather as Number) as Void {
+        if (!_surprisesEnabled || (weather != 0 && weather != 1 && weather != 5)) { return; }
+        var tick = System.getTimer();
+        if (phase != 0 && _rainbowUntil > tick && _rainbowUntil - tick <= 300000) {
+            // Native-palette bands, behind the sun/clouds and foreground scenery.
+            dc.setPenWidth(1);
+            dc.setClip(0, 0, dc.getWidth(), 62);
+            for (var band = 0; band < 4; band++) {
+                var color = Graphics.COLOR_RED;
+                if (band == 1) { color = Graphics.COLOR_YELLOW; }
+                else if (band == 2) { color = Graphics.COLOR_GREEN; }
+                else if (band == 3) { color = 0x00FFFF; }
+                dc.setColor(color, Graphics.COLOR_TRANSPARENT);
+                var radius = 40 - band * 2;
+                var lastX = dc.getWidth() / 2 + radius;
+                var lastY = 60;
+                for (var segment = 1; segment <= 18; segment++) {
+                    var angle = segment * Math.PI / 18.0;
+                    var rx = (dc.getWidth() / 2 + Math.cos(angle) * radius).toNumber();
+                    var ry = (60 - Math.sin(angle) * radius * 0.7).toNumber();
+                    dc.drawLine(lastX, lastY, rx, ry);
+                    lastX = rx;
+                    lastY = ry;
+                }
+            }
+            dc.clearClip();
+        }
+
+        if (!_animationsEnabled || !_weatherAwake || _surpriseRoll != 0) { return; }
+        var age = _weatherSeconds - _gustStart;
+        if (age < 4.0) { return; }
+        dc.setPenWidth(1);
+        dc.setClip(0, 0, dc.getWidth(), 62);
+        if (phase == 2 && age < 18.0) {
+            var progress = (age - 4.0) / 14.0;
+            var bx = (45 + progress * 115).toNumber();
+            var by = (25 + Math.sin(progress * Math.PI) * 3).toNumber();
+            dc.setColor(Graphics.COLOR_PINK, Graphics.COLOR_TRANSPARENT);
+            dc.fillCircle(bx, by, 7);
+            dc.fillPolygon([[bx - 6, by + 3], [bx + 6, by + 3],
+                [bx + 3, by + 10], [bx - 3, by + 10]]);
+            dc.setColor(0x00FFFF, Graphics.COLOR_TRANSPARENT);
+            dc.fillRectangle(bx - 1, by - 6, 3, 13);
+            dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
+            dc.drawLine(bx - 3, by + 10, bx - 2, by + 14);
+            dc.drawLine(bx + 3, by + 10, bx + 2, by + 14);
+            dc.setColor(Graphics.COLOR_YELLOW, Graphics.COLOR_TRANSPARENT);
+            dc.fillRectangle(bx - 2, by + 14, 5, 3);
+        } else if (phase == 0 && age < 8.0) {
+            var cometProgress = (age - 4.0) / 4.0;
+            var cx = (63 + cometProgress * 94).toNumber();
+            var cy = (22 + cometProgress * 23).toNumber();
+            dc.setColor(0x00FFFF, Graphics.COLOR_TRANSPARENT);
+            dc.drawLine(cx - 20, cy - 7, cx - 2, cy);
+            dc.drawLine(cx - 15, cy - 3, cx - 2, cy + 1);
+            dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
+            dc.drawLine(cx - 11, cy - 3, cx, cy);
+            dc.fillCircle(cx, cy, 1);
+        }
+        dc.clearClip();
+    }
+
+    function personalNumber(key as String, fallback as Number, limit as Number) as Number {
+        var value = Application.Properties.getValue(key);
+        if (value instanceof String) { value = value.toNumber(); }
+        if (value instanceof Number && value >= 1 && value <= limit) { return value; }
+        return fallback;
+    }
+
+    function personalDateMatches(prefix as String, month as Number, day as Number,
+        defaultMonth as Number, defaultDay as Number) as Boolean {
+        return month == personalNumber(prefix + "Month", defaultMonth, 12) &&
+            day == personalNumber(prefix + "Day", defaultDay, 31);
+    }
+
+    function personalDateToday(month as Number, day as Number) as Number {
+        if (Application.Properties.getValue("PersonalDatesEnabled") == false) { return 0; }
+        if (personalDateMatches("MyBirthday", month, day, 11, 15)) { return 1; }
+        if (personalDateMatches("HaleyBirthday", month, day, 12, 2)) { return 2; }
+        if (personalDateMatches("Anniversary", month, day, 5, 8)) { return 3; }
+        return 0;
+    }
+
+    function drawPersonalDate(dc as Dc, kind as Number) as Void {
+        if (kind == 0) { return; }
+        var key = "MyBirthdayName";
+        var fallback = "My Birthday";
+        if (kind == 2) { key = "HaleyBirthdayName"; fallback = "Haley's Birthday"; }
+        else if (kind == 3) { key = "AnniversaryName"; fallback = "Anniversary"; }
+        var value = Application.Properties.getValue(key);
+        var label = fallback;
+        if (value instanceof String && value.length() > 0) { label = value; }
+        if (label.length() > 16) { label = label.substring(0, 16); }
+        var x = (dc.getWidth() / 2).toNumber();
+        dc.setPenWidth(1);
+        dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
+        dc.drawText(x, 30, Graphics.FONT_XTINY, label,
+            Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
+        if (kind == 3) {
+            dc.setColor(Graphics.COLOR_YELLOW, Graphics.COLOR_TRANSPARENT);
+            dc.drawCircle(x - 3, 50, 4);
+            dc.drawCircle(x + 3, 50, 4);
+            dc.setColor(Graphics.COLOR_RED, Graphics.COLOR_TRANSPARENT);
+            dc.drawPoint(x - 1, 42);
+            dc.drawPoint(x + 1, 42);
+            dc.drawLine(x - 1, 43, x + 1, 43);
+            dc.drawPoint(x, 44);
+        } else {
+            dc.fillRectangle(x - 6, 49, 13, 7);
+            dc.setColor(Graphics.COLOR_PINK, Graphics.COLOR_TRANSPARENT);
+            dc.drawLine(x - 6, 49, x + 6, 49);
+            dc.drawLine(x - 4, 52, x + 4, 52);
+            dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
+            for (var candle = -1; candle <= 1; candle++) {
+                dc.drawLine(x + candle * 4, 44, x + candle * 4, 47);
+            }
+            dc.setColor(Graphics.COLOR_YELLOW, Graphics.COLOR_TRANSPARENT);
+            dc.drawPoint(x - 4, 42);
+            dc.drawPoint(x, 42);
+            dc.drawPoint(x + 4, 42);
+        }
     }
 
     function getWeatherScene(condition) as Number {
@@ -4148,6 +4314,9 @@ class Watch_FaceView extends WatchUi.WatchFace {
         _gustStart = _weatherSeconds;
         _weatherLastTick = System.getTimer();
         _nextFlash = _weatherSeconds + 1.5;
+        // One eligible wake in nine gets a balloon (day) or comet (night).
+        _surpriseRoll = Time.now().value() % 9;
+        // _surpriseRoll = 0; // Preview a rare balloon/comet on each wake.
 
         syncAnimationSettings();
 
@@ -4160,3 +4329,4 @@ class Watch_FaceView extends WatchUi.WatchFace {
     }
 
 }
+

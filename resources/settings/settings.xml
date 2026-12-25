@@ -38,5 +38,43 @@
         <settingConfig type="boolean" />
     </setting>
 
+    <setting propertyKey="@Properties.AutoBatterySaver" title="@Strings.AutoBatterySaverTitle">
+        <settingConfig type="boolean" />
+    </setting>
+    <setting propertyKey="@Properties.RareSurprises" title="@Strings.RareSurprisesTitle">
+        <settingConfig type="boolean" />
+    </setting>
+    <setting propertyKey="@Properties.PersonalDatesEnabled" title="@Strings.PersonalDatesEnabledTitle">
+        <settingConfig type="boolean" />
+    </setting>
+    <setting propertyKey="@Properties.MyBirthdayMonth" title="@Strings.MyBirthdayMonthTitle">
+        <settingConfig type="numeric" min="1" max="12" required="true" />
+    </setting>
+    <setting propertyKey="@Properties.MyBirthdayDay" title="@Strings.MyBirthdayDayTitle">
+        <settingConfig type="numeric" min="1" max="31" required="true" />
+    </setting>
+    <setting propertyKey="@Properties.MyBirthdayName" title="@Strings.MyBirthdayNameTitle">
+        <settingConfig type="alphaNumeric" maxLength="16" required="true" />
+    </setting>
+    <setting propertyKey="@Properties.HaleyBirthdayMonth" title="@Strings.HaleyBirthdayMonthTitle">
+        <settingConfig type="numeric" min="1" max="12" required="true" />
+    </setting>
+    <setting propertyKey="@Properties.HaleyBirthdayDay" title="@Strings.HaleyBirthdayDayTitle">
+        <settingConfig type="numeric" min="1" max="31" required="true" />
+    </setting>
+    <setting propertyKey="@Properties.HaleyBirthdayName" title="@Strings.HaleyBirthdayNameTitle">
+        <settingConfig type="alphaNumeric" maxLength="16" required="true" />
+    </setting>
+    <setting propertyKey="@Properties.AnniversaryMonth" title="@Strings.AnniversaryMonthTitle">
+        <settingConfig type="numeric" min="1" max="12" required="true" />
+    </setting>
+    <setting propertyKey="@Properties.AnniversaryDay" title="@Strings.AnniversaryDayTitle">
+        <settingConfig type="numeric" min="1" max="31" required="true" />
+    </setting>
+    <setting propertyKey="@Properties.AnniversaryName" title="@Strings.AnniversaryNameTitle">
+        <settingConfig type="alphaNumeric" maxLength="16" required="true" />
+    </setting>
+
 </settings>
+
 

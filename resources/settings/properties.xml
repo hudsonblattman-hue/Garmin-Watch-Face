@@ -7,5 +7,19 @@
     <property id="SceneChoice" type="number">0</property>
     <property id="EnableAnimations" type="boolean">true</property>
 
+    <property id="AutoBatterySaver" type="boolean">true</property>
+    <property id="RareSurprises" type="boolean">true</property>
+    <property id="PersonalDatesEnabled" type="boolean">true</property>
+    <property id="MyBirthdayMonth" type="number">11</property>
+    <property id="MyBirthdayDay" type="number">15</property>
+    <property id="MyBirthdayName" type="string">My Birthday</property>
+    <property id="HaleyBirthdayMonth" type="number">12</property>
+    <property id="HaleyBirthdayDay" type="number">2</property>
+    <property id="HaleyBirthdayName" type="string">Haley's Birthday</property>
+    <property id="AnniversaryMonth" type="number">5</property>
+    <property id="AnniversaryDay" type="number">8</property>
+    <property id="AnniversaryName" type="string">Anniversary</property>
+
 </properties>
+
 

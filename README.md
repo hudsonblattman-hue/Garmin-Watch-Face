@@ -22,6 +22,8 @@ Created by **Hudson Blattman**, with ChatGPT as a coding and learning partner.
 - Sun and moon reflections on the lake and ocean.
 - Weather effects for rain, heavy rain, snow, heavy snow, rain/snow mix, wind, fog, mist, and thunderstorms.
 - Holiday decorations positioned for each landscape.
+- Rare balloons, comets and post-rain rainbows; automatic animation saving below 20% battery.
+- Editable annual birthday and anniversary celebrations.
 - Dusk-to-night Christmas bulbs, glowing Halloween faces, and New Year’s window twinkles.
 - Animated rain-impact ripples on lake/ocean water, plus weather-driven snow cover on the cabin roof and tree branches.
 - Occasional shooting stars on clear/windy nights, drifting cabin chimney smoke, and gentle lake/ocean waves.
@@ -60,6 +62,20 @@ At sunset/night, Christmas adds colored bulbs to the decorated holiday tree, sel
 Lights remain steadily lit while asleep or with animations disabled. When awake with animations enabled, staggered white highlights make Christmas bulbs and New Year's windows twinkle and pumpkin faces gently brighten. Daytime and sunrise turn these extra lights off; holiday dates and decoration placement remain unchanged.
 
 To preview, use the existing holiday override in `onUpdate()`: 1 Christmas, 2 Halloween, 4 New Year's. Simulate sunset/night; use High Power and enable animations to see twinkling, then switch to Always Active or disable animations to check steady lights. Restore preview comments afterward.
+
+### Rare surprises, battery saving and personal dates
+
+- **Rare scenery surprises** (default on): a daytime hot-air balloon or nighttime comet on eligible clear/partly cloudy/windy wakes. A clock-based selector enables roughly one in nine wake-time seconds; this is a decorative selector, not a random-number generator. The event starts four seconds after waking. A rainbow appears for up to five minutes after the app observes rain/storm/mixed weather clear within twenty minutes. It needs daylight and known weather data for the transition. These events are session-only; missing weather data never triggers a rainbow. Static rainbows may remain with animations off; moving balloons/comets require awake animations.
+- **Automatic battery saving below 20%** (default on): stops the existing decorative animation timer and pauses motion/highlights when battery drops below 20%. Charging or rising above 20% releases the saver; exactly 20% retains the previous state. The manual animation switch still applies. Time, date, weather, static holiday lights, snow-cover updates, personal celebrations and the seconds ring continue. No battery-life improvement has been measured yet.
+- **Personal celebrations** (default on): a small cake or linked rings and a label appear in the upper scenery on the configured annual date. The ordinary date/time and public holiday decorations remain. Month, day and labels are editable in Connect IQ app settings; labels are limited to 16 characters. Invalid/unset numeric settings fall back to defaults. Impossible dates such as February 31 never match; February 29 matches only in leap years. If dates coincide, the first birthday takes priority, followed by Haley's birthday, then the anniversary.
+
+| Celebration | Default annual date | Decoration |
+| --- | --- | --- |
+| My Birthday | November 15 | Cake |
+| Haley's Birthday | December 2 | Cake |
+| Anniversary | May 8 | Linked rings |
+
+To preview a personal date, temporarily change that entry's month/day in simulator app settings to the simulated date, then restore it. To check the battery saver, vary simulated battery below/above 20% and charging status, keeping the manual animation switch on. For a balloon/comet preview, temporarily uncomment the `_surpriseRoll = 0` preview in `onExitSleep()`, switch to High Power in clear day/night, and wait four seconds. For a rainbow preview, temporarily uncomment the `_rainbowUntil` assignment after `updateRareWeather()` in `onUpdate()` and use a clear daytime scene. Restore preview comments afterward. New effects use drawing primitives and no additional bitmap assets.
 
 ## Weekly landscapes
 
@@ -202,5 +218,6 @@ Keep resource IDs and filenames consistent with the references in the code. Pres
 Keep the Garmin developer signing key outside the repository. Generated output such as `bin/`, `gen/`, `.prg`, and `.iq` files can be rebuilt and does not need to be committed.
 
 When uploading through GitHub's website, manually exclude those files: the web uploader does not apply `.gitignore` rules.
+
 
 
