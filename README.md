@@ -24,6 +24,7 @@ Created by **Hudson Blattman**, with ChatGPT as a coding and learning partner.
 - Holiday decorations positioned for each landscape.
 - Occasional shooting stars on clear/windy nights, drifting cabin chimney smoke, and gentle lake/ocean waves.
 - Settings for a fixed landscape or automatic weekday rotation, and a scenery/weather animation toggle.
+- Seasonal particles: spring petals, summer-night fireflies, autumn leaves, and winter snow wisps.
 
 ## Landscape and animation settings
 
@@ -33,6 +34,14 @@ Use this watch face's Settings in the Connect IQ phone app (for the store-instal
 - **Scenery and weather animations:** on by default. Turning it off freezes clouds and precipitation, stops gusts/flashes and shooting stars, and leaves static smoke/wave details. The time and outer seconds ring still update.
 
 The new effects animate only while the watch face is awake, using the existing 200 ms timer. Sleep stops that timer; partial updates remain dedicated to the seconds ring. On a clear or windy night, a shooting star appears about two seconds after waking, then every 32 seconds if it stays awake. Smoke follows the cloud wind direction on the lake/cabin scene; waves appear only on lake/ocean scenes. These effects use drawing primitives and add no bitmaps.
+
+### Seasonal particles
+
+While awake with animations enabled, meadow/forest/lake/island scenes get a few pink petals in spring, blinking yellow fireflies on clear summer nights, and yellow/red drifting leaves in fall. Winter adds small white snow wisps from tree/peak/rooftop areas, including the city and mountain scenes. The desert stays free of these particles. Heavy rain, heavy snow and thunderstorms suppress the extra particles so weather remains readable.
+
+Petals, leaves and snow wisps drift with the existing wind direction. Up to two drift groups or three fireflies appear at once, in the upper scenery behind the time/date. Disabling animations or entering sleep hides them; they use the existing timer and add no images or persistent particle arrays.
+
+To preview, select a landscape in simulator app settings and temporarily set the existing `season` preview in `onUpdate()`: 0 spring, 1 summer, 2 fall, 3 winter. Fireflies additionally require nighttime and clear/partly cloudy/windy weather. Restore the preview comment afterward.
 
 ## Weekly landscapes
 
