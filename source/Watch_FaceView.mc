@@ -11,8 +11,8 @@ import Toybox.ActivityMonitor;
 
 class Watch_FaceView extends WatchUi.WatchFace {
 
-    private var sunsetSky as WatchUi.BitmapResource? = null;
-    private var daySky as WatchUi.BitmapResource? = null;
+    private var skyBitmap as WatchUi.BitmapResource? = null;
+    private var skyPhase = -1;
     private var oceanBitmap as WatchUi.BitmapResource? = null;
     private var oceanPhase = -1;
     private var groundBitmap as WatchUi.BitmapResource? = null;
@@ -49,13 +49,36 @@ class Watch_FaceView extends WatchUi.WatchFace {
     }
 
     function onLayout(dc as Dc) as Void {
-        sunsetSky = WatchUi.loadResource(
-            Rez.Drawables.SunsetSky
-        ) as WatchUi.BitmapResource;
+        // Load only the sky needed by the current scene.
+        skyBitmap = null;
+        skyPhase = -1;
+        groundBitmap = null;
+        groundKey = -1;
+        oceanBitmap = null;
+        oceanPhase = -1;
+    }
 
-        daySky = WatchUi.loadResource(
-            Rez.Drawables.DaySky
-        ) as WatchUi.BitmapResource;
+    function prepareSky(phase as Number) as Void {
+        var key = phase == 2 ? 2 : (phase == 0 ? 0 : 1);
+        if (skyPhase == key) { return; }
+
+        // Release the old scene before allocating its replacement.
+        skyBitmap = null;
+        groundBitmap = null;
+        groundKey = -1;
+        oceanBitmap = null;
+        oceanPhase = -1;
+
+        if (key == 2) {
+            skyBitmap = WatchUi.loadResource(
+                Rez.Drawables.DaySky
+            ) as WatchUi.BitmapResource;
+        } else if (key == 1) {
+            skyBitmap = WatchUi.loadResource(
+                Rez.Drawables.SunsetSky
+            ) as WatchUi.BitmapResource;
+        }
+        skyPhase = key;
     }
 
     function onShow() as Void {
@@ -279,12 +302,11 @@ class Watch_FaceView extends WatchUi.WatchFace {
         dc.setColor(Graphics.COLOR_BLACK, Graphics.COLOR_BLACK);
         dc.clear();
 
+        prepareSky(phase);
         drawSceneBase(dc, sceneId, phase, season);
 
-        if (phase == 2 && daySky != null) {
-            dc.drawBitmap(0, 0, daySky);
-        } else if ((phase == 1 || phase == 3) && sunsetSky != null) {
-            dc.drawBitmap(0, 0, sunsetSky);
+        if (skyBitmap != null) {
+            dc.drawBitmap(0, 0, skyBitmap);
         }
         // drawStripedSky(dc, phase);
 
@@ -3479,8 +3501,13 @@ class Watch_FaceView extends WatchUi.WatchFace {
         if (groundBitmap == null || groundKey != key) {
             // Release the last resource before loading the next one.
             groundBitmap = null;
+            var groundResource = getGroundResource(sceneId, index);
+            System.println(Lang.format(
+                "Loading ground: scene=$1$ index=$2$ free=$3$",
+                [sceneId, index, System.getSystemStats().freeMemory]
+            ));
             groundBitmap = WatchUi.loadResource(
-                getGroundResource(sceneId, index)
+                groundResource
             ) as WatchUi.BitmapResource;
             groundKey = key;
         }
