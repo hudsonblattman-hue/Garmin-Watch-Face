@@ -3496,7 +3496,8 @@ class Watch_FaceView extends WatchUi.WatchFace {
         if (phase == 2) { light = 0; }
         else if (phase == 1 || phase == 3) { light = 1; }
 
-        var index = _seasonFrom * 3 + light;
+        // Use one unchanged texture for the current season and lighting.
+        var index = season * 3 + light;
         var key = sceneId * 12 + index;
         if (groundBitmap == null || groundKey != key) {
             // Release the last resource before loading the next one.
@@ -3513,25 +3514,6 @@ class Watch_FaceView extends WatchUi.WatchFace {
         }
         dc.drawBitmap(0, 62, groundBitmap);
 
-        if (_seasonFrom != _seasonTo && _seasonMix > 0.0) {
-            // The source texture is already painted on the screen.
-            // Keep only one ground resource resident at a time.
-            groundBitmap = null;
-            var targetIndex = _seasonTo * 3 + light;
-            groundBitmap = WatchUi.loadResource(
-                getGroundResource(sceneId, targetIndex)
-            ) as WatchUi.BitmapResource;
-            groundKey = sceneId * 12 + targetIndex;
-
-            // Mix the existing dithered textures in fine horizontal rows.
-            for (var row = 62; row < dc.getHeight(); row++) {
-                if (seasonRowThreshold(row) < _seasonMix) {
-                    dc.setClip(0, row, dc.getWidth(), 1);
-                    dc.drawBitmap(0, 62, groundBitmap);
-                }
-            }
-            dc.clearClip();
-        }
     }
 
     function getGroundResource(sceneId as Number, index as Number) {
