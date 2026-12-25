@@ -29,13 +29,10 @@
     <string id="PersonalDatesEnabledTitle">Personal celebrations</string>
     <string id="MyBirthdayMonthTitle">My Birthday - month</string>
     <string id="MyBirthdayDayTitle">My Birthday - day</string>
-    <string id="MyBirthdayNameTitle">My Birthday - label</string>
     <string id="HaleyBirthdayMonthTitle">Haley's Birthday - month</string>
     <string id="HaleyBirthdayDayTitle">Haley's Birthday - day</string>
-    <string id="HaleyBirthdayNameTitle">Haley's Birthday - label</string>
     <string id="AnniversaryMonthTitle">Anniversary - month</string>
     <string id="AnniversaryDayTitle">Anniversary - day</string>
-    <string id="AnniversaryNameTitle">Anniversary - label</string>
 
 </strings>
 
