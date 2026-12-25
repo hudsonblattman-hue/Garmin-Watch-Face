@@ -901,42 +901,53 @@ class Watch_FaceView extends WatchUi.WatchFace {
 
     function drawPersonalDate(dc as Dc, kind as Number) as Void {
         if (kind == 0) { return; }
-        var key = "MyBirthdayName";
-        var fallback = "My Birthday";
-        if (kind == 2) { key = "HaleyBirthdayName"; fallback = "Haley's Birthday"; }
-        else if (kind == 3) { key = "AnniversaryName"; fallback = "Anniversary"; }
-        var value = Application.Properties.getValue(key);
-        var label = fallback;
-        if (value instanceof String && value.length() > 0) { label = value; }
-        if (label.length() > 16) { label = label.substring(0, 16); }
         var x = (dc.getWidth() / 2).toNumber();
         dc.setPenWidth(1);
-        dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
-        dc.drawText(x, 30, Graphics.FONT_XTINY, label,
-            Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
         if (kind == 3) {
+            // Larger gold bands, with a diamond and small white highlights.
             dc.setColor(Graphics.COLOR_YELLOW, Graphics.COLOR_TRANSPARENT);
-            dc.drawCircle(x - 3, 50, 4);
-            dc.drawCircle(x + 3, 50, 4);
-            dc.setColor(Graphics.COLOR_RED, Graphics.COLOR_TRANSPARENT);
-            dc.drawPoint(x - 1, 42);
-            dc.drawPoint(x + 1, 42);
-            dc.drawLine(x - 1, 43, x + 1, 43);
-            dc.drawPoint(x, 44);
+            dc.setPenWidth(2);
+            dc.drawCircle(x - 6, 55, 9);
+            dc.drawCircle(x + 6, 55, 9);
+            dc.setPenWidth(1);
+
+            dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
+            dc.drawArc(x - 6, 55, 9, Graphics.ARC_CLOCKWISE, 140, 85);
+            dc.drawArc(x + 6, 55, 9, Graphics.ARC_CLOCKWISE, 140, 85);
+
+            // The diamond is attached to the top of the right band.
+            dc.setColor(0x00FFFF, Graphics.COLOR_TRANSPARENT);
+            dc.fillPolygon([[x + 6, 38], [x + 10, 41],
+                [x + 6, 46], [x + 2, 41]]);
+            dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
+            dc.drawLine(x + 3, 41, x + 6, 39);
+            dc.drawLine(x + 6, 39, x + 9, 41);
+            dc.drawLine(x + 3, 41, x + 9, 41);
+            dc.drawLine(x + 6, 41, x + 6, 44);
+            dc.drawPoint(x + 15, 37);
+            dc.drawLine(x + 15, 35, x + 15, 39);
+            dc.drawLine(x + 13, 37, x + 17, 37);
+
+            dc.setColor(Graphics.COLOR_YELLOW, Graphics.COLOR_TRANSPARENT);
+            dc.drawPoint(x + 3, 44);
+            dc.drawPoint(x + 9, 44);
         } else {
-            dc.fillRectangle(x - 6, 49, 13, 7);
+            // Cake rests at the horizon; flames stay above the water/land line.
+            dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
+            dc.fillRectangle(x - 6, 59, 13, 7);
             dc.setColor(Graphics.COLOR_PINK, Graphics.COLOR_TRANSPARENT);
-            dc.drawLine(x - 6, 49, x + 6, 49);
-            dc.drawLine(x - 4, 52, x + 4, 52);
+            dc.drawLine(x - 6, 59, x + 6, 59);
+            dc.drawLine(x - 4, 62, x + 4, 62);
             dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
             for (var candle = -1; candle <= 1; candle++) {
-                dc.drawLine(x + candle * 4, 44, x + candle * 4, 47);
+                dc.drawLine(x + candle * 4, 54, x + candle * 4, 57);
             }
             dc.setColor(Graphics.COLOR_YELLOW, Graphics.COLOR_TRANSPARENT);
-            dc.drawPoint(x - 4, 42);
-            dc.drawPoint(x, 42);
-            dc.drawPoint(x + 4, 42);
+            dc.drawPoint(x - 4, 52);
+            dc.drawPoint(x, 52);
+            dc.drawPoint(x + 4, 52);
         }
+        dc.setPenWidth(1);
     }
 
     function getWeatherScene(condition) as Number {
