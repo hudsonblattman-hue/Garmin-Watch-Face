@@ -22,6 +22,7 @@ Created by **Hudson Blattman**, with ChatGPT as a coding and learning partner.
 - Sun and moon reflections on the lake and ocean.
 - Weather effects for rain, heavy rain, snow, heavy snow, rain/snow mix, wind, fog, mist, and thunderstorms.
 - Holiday decorations positioned for each landscape.
+- Animated rain-impact ripples on lake/ocean water, plus weather-driven snow cover on the cabin roof and tree branches.
 - Occasional shooting stars on clear/windy nights, drifting cabin chimney smoke, and gentle lake/ocean waves.
 - Settings for a fixed landscape or automatic weekday rotation, and a scenery/weather animation toggle.
 - Seasonal particles: spring petals, summer-night fireflies, autumn leaves, and winter snow wisps.
@@ -42,6 +43,14 @@ While awake with animations enabled, meadow/forest/lake/island scenes get a few 
 Petals, leaves and snow wisps drift with the existing wind direction. Up to two drift groups or three fireflies appear at once, in the upper scenery behind the time/date. Disabling animations or entering sleep hides them; they use the existing timer and add no images or persistent particle arrays.
 
 To preview, select a landscape in simulator app settings and temporarily set the existing `season` preview in `onUpdate()`: 0 spring, 1 summer, 2 fall, 3 winter. Fireflies additionally require nighttime and clear/partly cloudy/windy weather. Restore the preview comment afterward.
+
+### Rain impacts and weather snow cover
+
+Rain, thunderstorms, heavy rain and rain/snow mix add tiny expanding impact ripples on the lake and ocean while awake with animations enabled. Heavy rain/storms use more ripples; mixed precipitation uses fewer. They draw before shores and UI text so the land covers them naturally.
+
+Snow and heavy snow gradually increase white cover on the cabin roof and tree branches; rain/snow mix builds it more slowly. A small initial dusting appears immediately, with additional coverage building over roughly 1–6 minutes depending on precipitation. Seasonal snow remains the minimum. After snowfall ends, weather-added snow melts over time (faster in rain); this cosmetic cover follows weather updates even when animations are disabled. It is session-only and resets when the app restarts, independent of the seasonal minimum. Ground textures, mountain/city snow rules and weather data are unchanged.
+
+To preview outside winter, use the existing season preview with 0, 1 or 2 and a forest/lake scene. Set the temporary weather preview to 4 (snow), 10 (heavy snow), or 11 (mixed). For ripples, choose the lake/ocean, use 3 (rain), 8 (storm), 9 (heavy rain) or 11 (mixed), and enable High Power with animations on. Restore preview comments afterward.
 
 ## Weekly landscapes
 
