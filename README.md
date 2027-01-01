@@ -11,7 +11,6 @@ Created by **Hudson Blattman**, with ChatGPT as a coding and learning partner.
 - Red, yellow, and green battery levels, plus an overlaid charging symbol.
 - Outdoor temperature with a thermometer whose fill height and color change with temperature.
 - Seven weekday landscapes with gradual seasonal changes.
-- A tiny daily visitor: rabbit, deer, sailboat, rooftop bird, lizard, mountain goat, or seabird.
 - Scenery rewards at 25%, 50%, 75%, and 100% of the daily step goal.
 - An outer seconds ring that uses partial updates in low-power mode.
 - Sunrise, daytime, sunset, and nighttime appearances.
